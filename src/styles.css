@@ -551,7 +551,11 @@ main:focus { outline: none; }
   .shop__filters-foot { display: block; padding: 16px 24px calc(18px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
   .feature__txt { width: 48%; }
 }
-@media (max-width: 900px) {
+/* Écrans moyens : la basket laisse la place aux deux boutons */
+@media (min-width: 1001px) and (max-width: 1279px) {
+  .slide__shoe { width: min(51vw, 116vh); bottom: 9%; }
+}
+@media (max-width: 1000px) {
   /* Carrousel : la basket en haut, devant le grand mot ; le texte et les boutons dessous */
   .hero { height: auto; min-height: min(640px, calc(100svh - 100px)); display: flex; flex-direction: column; justify-content: flex-end; }
   .slide { background: radial-gradient(90% 46% at 52% 34%, color-mix(in srgb, var(--glow) 62%, transparent) 0%, transparent 74%), linear-gradient(180deg, var(--from) 0%, var(--to) 78%); }
