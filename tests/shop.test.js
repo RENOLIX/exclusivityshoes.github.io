@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ALL_SIZES, SEED_PRODUCTS } from '../src/data.js';
 import * as S from '../src/lib/shop.js';
 
 const p = { id: 'a', name: 'Parvis Craie', color: 'Craie', family: 'Blanc', style: 'Basse', cat: 'mixte', price: 44.95, stock: { 42: 3, 40: 0, 41: 12 } };
@@ -38,6 +39,15 @@ test('totaux : arrondis, remise, livraison offerte', () => {
   assert.equal(S.computeTotals([{ id: 'b', size: '42', qty: 2 }], 0, 'express', byId).shipping, 9.9);
   assert.equal(S.computeTotals([], 10, 'standard', byId).total, 0);
 });
+test('catégorie enfant : séparée des adultes, avec des pointures connues', () => {
+  const kid = { ...q, id: 'k', cat: 'enfant', stock: { 30: 2 } };
+  const ids = (f) => S.applyFilters([p, q, kid], { ...S.readFilters(), ...f }).map((x) => x.id);
+  assert.deepEqual(ids({ cat: S.readFilters({ cat: 'enfant' }).cat }), ['k']);
+  assert.ok(!ids({ cat: 'homme' }).includes('k')); assert.ok(!ids({ cat: 'femme' }).includes('k'));
+  assert.deepEqual(ids({ q: 'enfant' }), ['k']);
+  for (const x of SEED_PRODUCTS) for (const s of Object.keys(x.stock)) assert.ok(ALL_SIZES.includes(s), `${x.id} ${s}`);
+});
+
 test('filtres : mixte dans homme et femme, pointure en stock, recherche sans accent', () => {
   const all = [p, q]; const ids = (f) => S.applyFilters(all, { ...F, ...f }).map((x) => x.id);
   assert.deepEqual(ids({ cat: 'femme' }), ['a']);
@@ -59,6 +69,6 @@ test('filtres : aller-retour par l\'adresse', () => {
 test('pointures : longueur du pied', () => {
   assert.equal(S.footLength(42), 26.5);
   assert.equal(S.sizeForFoot('26,5'), 42);
-  for (let eu = 35; eu <= 48; eu++) assert.equal(S.sizeForFoot(S.footLength(eu)), eu);
-  assert.equal(S.sizeForFoot('abc'), null); assert.equal(S.sizeForFoot(80), null);
+  for (let eu = 28; eu <= 48; eu++) assert.equal(S.sizeForFoot(S.footLength(eu)), eu);
+  assert.equal(S.sizeForFoot('abc'), null); assert.equal(S.sizeForFoot(80), null); assert.equal(S.sizeForFoot(15), null);
 });

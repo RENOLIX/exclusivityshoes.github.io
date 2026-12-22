@@ -2,7 +2,7 @@
    Un champ laissé vide n'est pas affiché aux clients (ou est signalé « à compléter » dans les pages légales). */
 export const SHOP = {
   name: 'Exclusivityshoes',
-  baseline: 'Baskets homme et femme',
+  baseline: 'Baskets homme, femme et enfant',
 
   // Contact et réseaux
   email: '',      // ex. : contact@exclusivityshoes.fr

@@ -4,7 +4,6 @@ import { backend, DEMO } from './lib/backend.js';
 import { discountPct, lineKey, maxQty, onSale, sizesOf, soldOut, stockOf } from './lib/shop.js';
 import { BASE, Link } from './router.jsx';
 import { useCatalog, useStore } from './store.jsx';
-import GlassSurface from './GlassSurface.jsx';
 
 /* ---------- Icônes ---------- */
 const ICONS = {
@@ -118,17 +117,14 @@ function SizeRun({ p }) {
 }
 export function ProductCard({ p, eager = false, heading: H = 'h3' }) {
   const out = soldOut(p);
+  const [over, setOver] = useState(false);
   return (
-    <article className={'card' + (out ? ' is-out' : '')}>
+    <article className={'card' + (out ? ' is-out' : '')} onPointerEnter={(e) => e.pointerType === 'mouse' && setOver(true)}>
       <div className="card__media">
         <Link to={`/produit/${p.id}`} className="card__link" tabIndex={-1} aria-hidden="true">
           <Photo name={p.images[0]} alt="" eager={eager} />
-          {p.images[1] && <span className="card__alt"><Photo name={p.images[1]} alt="" /></span>}
-          <span className="card__cta">
-            <GlassSurface width="100%" height="100%" borderRadius={22} distortionScale={-180} displace={0.5} backgroundOpacity={0.35}>
-              <span className="card__cta-label">Voir la paire <Icon name="arrow" size={16} /></span>
-            </GlassSurface>
-          </span>
+          {over && p.images[1] && <span className="card__alt"><Photo name={p.images[1]} alt="" /></span>}
+          <span className="card__cta">Voir la paire <Icon name="arrow" size={16} /></span>
         </Link>
         <span className="card__badges">
           {out ? <span className="badge badge--out">Épuisé</span> : onSale(p) ? <span className="badge badge--sale">-{discountPct(p)} %</span> : p.isNew ? <span className="badge">Nouveau</span> : null}

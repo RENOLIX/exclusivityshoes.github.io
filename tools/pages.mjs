@@ -1,12 +1,17 @@
 /* Après « vite build » : une page HTML par adresse fixe et par paire (titre, description et photo corrects pour Google,
    WhatsApp, etc.), la page 404, et, si l'adresse du site est connue, sitemap.xml et robots.txt. */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { SHOP } from '../src/config.js';
-import { fmt, SEED_PRODUCTS } from '../src/data.js';
+import { fmt, SEED_PRODUCTS, SLIDES } from '../src/data.js';
 
 const dist = new URL('../dist/', import.meta.url);
 const site = (process.env.SITE_URL || '').replace(/\/$/, ''); // ex. : https://exclusivityshoes.fr
-const base = readFileSync(new URL('index.html', dist), 'utf8');
+const html = readFileSync(new URL('index.html', dist), 'utf8');
+const root = html.match(/href="([^"]*)favicon\.svg"/)[1]; // « / » ou le sous-dossier de GitHub Pages
+// Les deux polices sont demandées en même temps que le code : la page n'est mise en forme qu'une fois
+const fonts = readdirSync(new URL('assets/', dist)).filter((f) => /^(archivo-latin-wdth|instrument-sans-latin-wght)-normal.*\.woff2$/.test(f));
+const base = html.replace('</title>', `</title>${fonts.map((f) => `<link rel="preload" href="${root}assets/${f}" as="font" type="font/woff2" crossorigin />`).join('')}`);
+const bare = (h) => h.replace(/<!--cadre-->[\s\S]*<!--\/cadre-->/, ''); // l'admin n'a pas l'en-tête de la boutique
 const PAGES = {
   boutique: ['Toutes les baskets', 'Toutes les baskets Exclusivityshoes : filtrez par pointure en stock, style et couleur.'],
   'livraison-retours': ['Livraison et retours', 'Délais, prix de livraison, retours et remboursements.'],
@@ -29,9 +34,12 @@ const page = (path, title, desc, hidden, photo) => {
     : `<meta property="og:image" content="${site}/img/partage.jpg" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />`;
   return h.replace('</head>', extra + '</head>');
 };
-writeFileSync(new URL('index.html', dist), page('', '', ''));
-for (const [p, [t, d]] of Object.entries(PAGES)) writeFileSync(new URL(`${p}.html`, dist), page(p, t, d, PRIVATE.includes(p)));
-writeFileSync(new URL('404.html', dist), page('', '', '', true)); // tout le reste (admin, paire ajoutée depuis) : le site affiche la bonne page
+const first = `${root}img/${SLIDES[0].cut}`;
+writeFileSync(new URL('index.html', dist), page('', '', '')
+  .replace('</title>', `</title><link rel="preload" as="image" imagesrcset="${first}-s.webp 620w, ${first}.webp 1107w" imagesizes="(max-width: 640px) 96vw, 58vw" fetchpriority="high" />`)
+  .replace('<!--/cadre-->', '<main><section class="hero"></section></main><!--/cadre-->'));
+for (const [p, [t, d]] of Object.entries(PAGES)) writeFileSync(new URL(`${p}.html`, dist), p === 'admin' ? bare(page(p, t, d, true)) : page(p, t, d, PRIVATE.includes(p)));
+writeFileSync(new URL('404.html', dist), bare(page('', '', '', true))); // tout le reste (admin, paire ajoutée depuis) : le site affiche la bonne page
 
 try { process.loadEnvFile(); } catch { /* pas de fichier .env : variables du dépôt ou démonstration */ }
 // Une page par paire. Avec Supabase, le catalogue du moment ; sinon les paires d'exemple.

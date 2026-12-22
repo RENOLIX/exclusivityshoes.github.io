@@ -22,7 +22,7 @@ npm run dev
 
 1. **Informations de la boutique** : remplir [`src/config.js`](src/config.js) (contact, réseaux, mentions légales, adresse PayPal). Ce qui manque est surligné « à compléter » dans les pages légales, et rappelé à la fin de `npm run build`.
 2. **Base de données** : suivre la partie suivante.
-3. **Produits** : remplacer les 12 paires d'exemple depuis `/admin`. Leurs noms, prix, stocks et images sont inventés pour la démonstration.
+3. **Produits** : remplacer les 15 paires d'exemple depuis `/admin`. Leurs noms, prix, stocks et images sont inventés pour la démonstration.
 4. **Conditions** : relire la livraison, les retours et les conditions de vente ([`src/Info.jsx`](src/Info.jsx)). Les tarifs de livraison sont dans `src/config.js` **et** dans `supabase/schema.sql` (fonction `create_order`), à modifier ensemble.
 
 ## Relier Supabase
@@ -62,3 +62,5 @@ Une paire ajoutée dans l'admin est visible tout de suite. Pour que Google et le
 | `tools/pages.mjs` | pages fixes, plan du site, page 404 |
 
 Les images des paires d'exemple sont des créations 3D sans marque, faites pour ce site.
+
+Les logos de la bande sous le carrousel appartiennent à leurs marques. La liste est dans `src/data.js` (`BRANDS`) : ne gardez que les marques réellement vendues.

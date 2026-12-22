@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATS, FEATURE, fmt, FREE_SHIP, plural, RETURN_DAYS, SLIDES } from './data.js';
-import { inCat, onSale, sizesOf, stockOf } from './lib/shop.js';
+import { BRANDS, CATS, FEATURE, fmt, FREE_SHIP, plural, RETURN_DAYS, SLIDES } from './data.js';
+import { inCat, onSale } from './lib/shop.js';
 import { BASE, Link } from './router.jsx';
 import { useCatalog } from './store.jsx';
 import { useTitle } from './title.js';
 import { CardSkeletons, Icon, LoadError, NewsForm, ProductCard } from './ui.jsx';
-import GlassSurface from './GlassSurface.jsx';
 
 const media = (q) => window.matchMedia(q).matches;
 function useMedia(query) {
@@ -19,17 +18,18 @@ function useMedia(query) {
   return on;
 }
 
-// Bouton en verre du carrousel, plus compact sur téléphone
-function GlassButton({ to, width, className = '', children }) {
-  const phone = useMedia('(max-width: 640px)');
-  return (
-    <Link className={'glass-btn ' + className} to={to}>
-      <GlassSurface width={phone ? 'auto' : width} height={phone ? 50 : 68} borderRadius={phone ? 25 : 34} distortionScale={-180} displace={0.5} backgroundOpacity={0.1}>
-        <span className="glass-btn__label">{children}</span>
-      </GlassSurface>
-    </Link>
-  );
+/* Vrai quand l'élément est hors de l'écran : on y arrête les animations */
+function useAway(ref) {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting));
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [ref]);
+  return away;
 }
+
 const Cut = ({ name, eager, sizes = '(max-width: 640px) 96vw, 58vw' }) => (
   <img src={`${BASE}img/${name}.webp`} srcSet={`${BASE}img/${name}-s.webp 620w, ${BASE}img/${name}.webp 1107w`} sizes={sizes}
     alt="" width="1107" height="863" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} />
@@ -44,6 +44,8 @@ function HeroSlider() {
   const [seen, setSeen] = useState([0]);       // on ne charge une photo que lorsqu'elle va servir
   const [hold, setHold] = useState(false);     // souris ou clavier dessus
   const [stopped, setStopped] = useState(calm);
+  const box = useRef(null);
+  const away = useAway(box);
   const startX = useRef(null);
   const n = SLIDES.length;
 
@@ -57,7 +59,7 @@ function HeroSlider() {
   const live = p && p.active !== false ? p : null;
 
   return (
-    <section className={'hero' + (hold || stopped ? ' is-paused' : '')} aria-roledescription="carrousel" aria-label="À la une"
+    <section ref={box} className={'hero' + (hold || stopped || away ? ' is-paused' : '')} aria-roledescription="carrousel" aria-label="À la une"
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={(e) => e.pointerType === 'mouse' && setHold(false)}
       onFocus={() => setHold(true)} onBlur={() => setHold(false)}
       onTouchStart={(e) => { startX.current = e.touches[0].clientX; }}
@@ -70,7 +72,7 @@ function HeroSlider() {
 
       {SLIDES.map((x, k) => (
         <div key={x.product} className={'slide' + (k === i ? ' is-active' : k === from ? ' is-prev' : '')} style={{ '--from': x.from, '--to': x.to, '--glow': x.glow }} aria-hidden="true">
-          <div className="marquee"><div className="marquee__track">{Array.from({ length: 8 }, (_, j) => <span key={j}>{x.word}</span>)}</div></div>
+          <div className="slide__word">{x.word}</div>
           <div className="slide__shoe">{(seen.includes(k) || k === i) && <Cut name={x.cut} eager={k === 0} />}</div>
         </div>
       ))}
@@ -91,8 +93,8 @@ function HeroSlider() {
           })}
         </div>
         <div className="hero__cta">
-          <GlassButton width={250} to={live ? `/produit/${live.id}` : '/boutique'}>Voir la paire <Icon name="arrow" size={18} /></GlassButton>
-          <GlassButton width={250} className="glass-btn--more" to="/boutique">Toute la collection</GlassButton>
+          <Link className="glass glass-btn" to={live ? `/produit/${live.id}` : '/boutique'}>Voir la paire <Icon name="arrow" size={18} /></Link>
+          <Link className="glass glass-btn" to="/boutique">Toute la collection</Link>
         </div>
       </div>
 
@@ -109,9 +111,7 @@ function HeroSlider() {
         </div>
         <div className="hero__arrows">
           {[['left', prev, 'Précédent'], ['chevron', next, 'Suivant']].map(([ic, f, label]) => (
-            <button type="button" key={ic} onClick={f} aria-label={label}>
-              <GlassSurface width={46} height={46} borderRadius={23} distortionScale={-180} displace={0.5} backgroundOpacity={0.1}><Icon name={ic} /></GlassSurface>
-            </button>
+            <button type="button" key={ic} className="glass" onClick={f} aria-label={label}><Icon name={ic} /></button>
           ))}
         </div>
       </div>
@@ -126,52 +126,52 @@ const ASSURE = [
   ['ruler', 'Aide à la pointure', 'En mesurant votre pied']
 ];
 const TILES = [
-  { cat: 'homme', cut: 'hero-parvis-marine', from: '#cfd9ee', to: '#a9b9da' },
-  { cat: 'femme', cut: 'hero-parvis-rose-the', from: '#f8e1e3', to: '#ecc0c6' }
+  { key: 'homme', to: '/boutique?cat=homme', label: CATS.homme, has: (p) => inCat(p, 'homme') },
+  { key: 'femme', to: '/boutique?cat=femme', label: CATS.femme, has: (p) => inCat(p, 'femme') },
+  { key: 'enfant', to: '/boutique?cat=enfant', label: CATS.enfant, has: (p) => inCat(p, 'enfant') },
+  { key: 'promotions', to: '/boutique?promo=1', label: 'Promotions', has: onSale }
 ];
-const BEAMS = [
-  ['8%', '-30deg', '9deg', '7s', '0s'], ['20%', '-14deg', '10deg', '8.5s', '-3s'],
-  ['52%', '-4deg', '11deg', '9s', '-1.5s'], ['66%', '6deg', '11deg', '10s', '-5s'],
-  ['88%', '18deg', '10deg', '8s', '-2s'], ['96%', '32deg', '9deg', '7.5s', '-4.5s']
-];
+const BEAMS = [['8%', '-30deg'], ['20%', '-14deg'], ['52%', '-4deg'], ['66%', '6deg'], ['88%', '18deg'], ['96%', '32deg']];
+
+/* Bande de logos : la liste est doublée pour que la boucle soit invisible */
+function Brands() {
+  const box = useRef(null);
+  const away = useAway(box);
+  if (!BRANDS.length) return null;
+  const row = (copy) => (
+    <ul className="brands__row" aria-hidden={copy || undefined}>
+      {BRANDS.map(([file, name, w, h]) => <li key={file}><img src={`${BASE}img/marques/${file}.webp`} alt={copy ? '' : name} width={w} height={h} decoding="async" /></li>)}
+    </ul>
+  );
+  return <section ref={box} className={'brands' + (away ? ' is-away' : '')} aria-label="Marques"><div className="brands__track">{row(false)}{row(true)}</div></section>;
+}
 
 export default function Home() {
-  useTitle('', 'Baskets basses, montantes et running pour homme et femme. Stock par pointure en direct, livraison offerte dès 100 €, retours gratuits pendant 30 jours.');
+  useTitle('', 'Baskets basses, montantes et running pour homme, femme et enfant. Stock par pointure en direct, livraison offerte dès 100 €, retours gratuits pendant 30 jours.');
   const { products, byId, ready, error } = useCatalog();
   const news = products.filter((p) => p.isNew).slice(0, 4);
   const rest = products.filter((p) => !news.includes(p)).slice(0, 8);
   const star = byId(FEATURE.product);
-  const sizes = [...new Set(products.flatMap((p) => sizesOf(p).filter((s) => stockOf(p, s) > 0)))].sort((a, b) => a - b);
   if (error && !ready) return <div className="container"><LoadError /></div>;
 
   return (
     <>
       <HeroSlider />
+      <Brands />
 
       <section className="container assure" aria-label="Nos garanties">
         {ASSURE.map(([ic, t, d]) => <div key={t}><Icon name={ic} size={24} /><p><strong>{t}</strong>{d}</p></div>)}
       </section>
 
-      {sizes.length > 0 && (
-        <section className="container pick">
-          <h2>Quelle est votre pointure ?</h2>
-          <p>On ne vous montre que les paires en stock à votre taille.</p>
-          <div className="pick__list">{sizes.map((s) => <Link key={s} to={`/boutique?pointure=${s}`} aria-label={`Voir les paires en ${s}`}>{s}</Link>)}</div>
-        </section>
-      )}
-
-      <section className="container section cats" aria-label="Homme et femme">
-        {TILES.map((t) => {
-          const n = products.filter((p) => inCat(p, t.cat)).length;
-          return (
-            <Link key={t.cat} className="cat" to={`/boutique?cat=${t.cat}`} style={{ '--from': t.from, '--to': t.to }}>
-              <Cut name={t.cut} sizes="(max-width: 900px) 80vw, 40vw" />
-              <span className="cat__label"><strong>{CATS[t.cat]}</strong><span>{ready ? plural(n, 'modèle', 'modèles') : ' '}</span></span>
-              <span className="cat__go"><Icon name="arrow" /></span>
-            </Link>
-          );
-        })}
-      </section>
+      <nav className="container cats" aria-label="Catégories">
+        {TILES.map((t) => (
+          <Link key={t.key} className={`cat cat--${t.key}`} to={t.to}>
+            <img src={`${BASE}img/cat-${t.key}.webp`} alt="" width="420" height="327" decoding="async" />
+            <strong>{t.label}</strong>
+            <span>{ready ? plural(products.filter(t.has).length, 'modèle', 'modèles') : ' '}</span>
+          </Link>
+        ))}
+      </nav>
 
       {(!ready || news.length > 0) && (
         <section className="container section">
@@ -184,7 +184,7 @@ export default function Home() {
         <section className="container section">
           <div className="feature">
             <div className="feature__lights" aria-hidden="true">
-              {BEAMS.map(([x, a, sw, t, d]) => <i key={x} className="beam" style={{ '--x': x, '--a': a, '--s': sw, '--t': t, '--d': d }} />)}
+              {BEAMS.map(([x, a]) => <i key={x} className="beam" style={{ '--x': x, '--a': a }} />)}
             </div>
             <div className="feature__shoe" aria-hidden="true"><Cut name={FEATURE.cut} /></div>
             <div className="feature__txt">

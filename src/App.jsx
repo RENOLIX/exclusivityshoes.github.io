@@ -17,15 +17,15 @@ const Admin = lazy(() => import('./admin/Admin.jsx'));
 
 function Header({ route }) {
   const { count, favs, bump, setLayer } = useStore();
-  const on = route.name === 'boutique' ? route.params.cat || 'tous' : null;
-  const link = (cat, label) => <Link to={cat === 'tous' ? '/boutique' : `/boutique?cat=${cat}`} aria-current={on === cat ? 'page' : undefined}>{label}</Link>;
+  const on = route.name === 'boutique' ? route.params.cat || (route.params.promo === '1' ? 'promo' : 'tous') : null;
+  const link = (cat, label) => <Link to={cat === 'tous' ? '/boutique' : cat === 'promo' ? '/boutique?promo=1' : `/boutique?cat=${cat}`} aria-current={on === cat ? 'page' : undefined}>{label}</Link>;
   return (
     <header className="header">
       <div className="container header__in">
         <button type="button" className="icon-btn header__burger" onClick={() => setLayer('menu')} aria-label="Ouvrir le menu"><Icon name="menu" /></button>
         <Link to="/" className="header__logo"><Logo /></Link>
         <nav className="nav" aria-label="Navigation principale">
-          {link('tous', 'Boutique')}{link('homme', 'Homme')}{link('femme', 'Femme')}
+          {link('tous', 'Boutique')}{link('homme', 'Homme')}{link('femme', 'Femme')}{link('enfant', 'Enfant')}{link('promo', 'Promotions')}
           <button type="button" onClick={() => setLayer('sizes')}>Guide des pointures</button>
         </nav>
         <div className="header__actions">
@@ -51,7 +51,7 @@ function Footer() {
             {socials.length > 0 && <div className="footer__social">{socials.map(([href, ic, label]) => <a key={ic} href={href} aria-label={label} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}><Icon name={ic} /></a>)}</div>}
           </div>
           <div className="footer__col"><h2>Boutique</h2>
-            <Link to="/boutique">Toutes les baskets</Link><Link to="/boutique?cat=homme">Homme</Link><Link to="/boutique?cat=femme">Femme</Link><Link to="/boutique?promo=1">Promotions</Link>
+            <Link to="/boutique">Toutes les baskets</Link><Link to="/boutique?cat=homme">Homme</Link><Link to="/boutique?cat=femme">Femme</Link><Link to="/boutique?cat=enfant">Enfant</Link><Link to="/boutique?promo=1">Promotions</Link>
           </div>
           <div className="footer__col"><h2>Aide</h2>
             <Link to="/suivi">Suivre ma commande</Link><Link to="/livraison-retours">Livraison et retours</Link><button type="button" onClick={() => setLayer('sizes')}>Guide des pointures</button><Link to="/contact">Nous contacter</Link>
@@ -106,7 +106,7 @@ function MenuDrawer() {
   return (
     <Drawer id="menu" side="left" label="Menu" head={<Logo />}>
       <nav className="mnav">
-        {[['/boutique', 'Toutes les baskets'], ['/boutique?cat=homme', 'Homme'], ['/boutique?cat=femme', 'Femme'], ['/boutique?promo=1', 'Promotions'], ['/favoris', 'Mes favoris'], ['/suivi', 'Suivre ma commande'], ['/contact', 'Nous contacter']]
+        {[['/boutique', 'Toutes les baskets'], ['/boutique?cat=homme', 'Homme'], ['/boutique?cat=femme', 'Femme'], ['/boutique?cat=enfant', 'Enfant'], ['/boutique?promo=1', 'Promotions'], ['/favoris', 'Mes favoris'], ['/suivi', 'Suivre ma commande'], ['/contact', 'Nous contacter']]
           .map(([to, label]) => <Link key={to} to={to} onClick={close}>{label}</Link>)}
         <button type="button" onClick={() => setLayer('sizes')}>Guide des pointures</button>
       </nav>
@@ -129,11 +129,11 @@ function SizeGuide() {
         <div className="sg-calc">
           <label htmlFor="sg-cm">Longueur du pied</label>
           <span className="sg-input"><input id="sg-cm" data-focus inputMode="decimal" autoComplete="off" value={cm} onChange={(e) => setCm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} />cm</span>
-          <p role="status">{found ? <>Prenez du <strong>{found}</strong></> : cm.length > 1 ? 'Entrez une longueur entre 15 et 35 cm' : ''}</p>
+          <p role="status">{found ? <>Prenez du <strong>{found}</strong></> : cm.length > 1 ? 'Entrez une longueur entre 17 et 30,5 cm' : ''}</p>
         </div>
         <table className="sg-table">
           <caption className="sr-only">Longueur du pied pour chaque pointure européenne</caption>
-          <tbody>{[0, 1].map((r) => (
+          <tbody>{[0, 1, 2].map((r) => (
             <tr key={r}>{ALL_SIZES.slice(r * 7, r * 7 + 7).map((s) => <td key={s} className={Number(s) === found ? 'is-on' : ''}><b>{s}</b><span>{footLength(Number(s)).toLocaleString('fr-FR', { minimumFractionDigits: 1 })}</span></td>)}</tr>
           ))}</tbody>
         </table>

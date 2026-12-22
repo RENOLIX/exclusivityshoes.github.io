@@ -22,7 +22,7 @@ export const inCat = (p, cat) => !cat || cat === 'tous' || p.cat === cat || (p.c
 
 const list = (v) => (v ? String(v).split(',').filter(Boolean) : []);
 export const readFilters = (params = {}) => ({
-  cat: ['homme', 'femme'].includes(params.cat) ? params.cat : 'tous',
+  cat: ['homme', 'femme', 'enfant'].includes(params.cat) ? params.cat : 'tous',
   sizes: list(params.pointure), styles: list(params.style), colors: list(params.couleur),
   sale: params.promo === '1', q: params.q || '', sort: ['asc', 'desc', 'new'].includes(params.tri) ? params.tri : 'choix'
 });
@@ -40,7 +40,7 @@ export function writeFilters(f) {
 }
 export const countFilters = (f) => f.sizes.length + f.styles.length + f.colors.length + (f.sale ? 1 : 0);
 
-const CAT_WORDS = { homme: 'homme', femme: 'femme', mixte: 'mixte homme femme' };
+const CAT_WORDS = { homme: 'homme', femme: 'femme', enfant: 'enfant junior garcon fille', mixte: 'mixte homme femme' };
 export function applyFilters(products, f) {
   const words = norm(f.q).split(/\s+/).filter(Boolean);
   const out = products.filter((p) => {
@@ -97,6 +97,6 @@ export function computeTotals(cart, percent, ship, byId) {
 export const footLength = (eu) => Math.round(((eu / 1.5) - 1.5) * 10) / 10;
 export function sizeForFoot(cm) {
   const v = Number(String(cm).replace(',', '.'));
-  if (!(v >= 15 && v <= 35)) return null;
+  if (!(v >= 16.6 && v <= 30.6)) return null; // du 28 au 48
   return Math.ceil((v + 1.5) * 1.5 - 0.1);
 }

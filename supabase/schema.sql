@@ -134,7 +134,7 @@ create table if not exists public.products (
   color text not null default '',
   family text not null default '',     -- famille de couleur, pour le filtre
   swatch text[] not null default '{}', -- une ou deux couleurs, pour la pastille
-  cat text not null check (cat in ('homme', 'femme', 'mixte')),
+  cat text not null check (cat in ('homme', 'femme', 'enfant', 'mixte')),
   style text not null default '',
   price numeric(10, 2) not null check (price > 0),
   compare_at numeric(10, 2) check (compare_at is null or compare_at > price),
@@ -147,6 +147,9 @@ create table if not exists public.products (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Base créée avant la catégorie enfant : relancer ce fichier suffit à l'ajouter
+alter table public.products drop constraint if exists products_cat_check;
+alter table public.products add constraint products_cat_check check (cat in ('homme', 'femme', 'enfant', 'mixte'));
 alter table public.products enable row level security;
 
 drop policy if exists "produits : lecture" on public.products;

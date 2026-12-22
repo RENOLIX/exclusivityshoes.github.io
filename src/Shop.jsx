@@ -63,7 +63,8 @@ export default function Shop({ params }) {
   const open = layer === 'filters';
   useTrap(open, panel);
 
-  const title = f.cat === 'tous' ? 'Toutes les baskets' : `Baskets ${CATS[f.cat].toLowerCase()}`;
+  const promo = f.sale && f.cat === 'tous';
+  const title = promo ? 'Promotions' : f.cat === 'tous' ? 'Toutes les baskets' : `Baskets ${CATS[f.cat].toLowerCase()}`;
   useTitle(title, `${title} : filtrez par pointure en stock, style et couleur. Livraison offerte dès 100 €.`);
   const clear = () => { typed.current = ''; setQ(''); go(writeFilters(readFilters({ cat: params.cat })), { replace: true, keepScroll: true }); };
 
@@ -72,9 +73,11 @@ export default function Shop({ params }) {
       <div className="page-head"><h1>{title}</h1></div>
       <div className="toolbar">
         <nav className="chips" aria-label="Catégories">
-          {[['tous', 'Toutes'], ['homme', 'Homme'], ['femme', 'Femme']].map(([c, label]) => (
-            <Link key={c} className={'chip' + (c === f.cat ? ' is-on' : '')} aria-current={c === f.cat ? 'page' : undefined} to={writeFilters({ ...f, cat: c })}>{label}</Link>
-          ))}
+          {[['tous', 'Toutes'], ['homme', 'Homme'], ['femme', 'Femme'], ['enfant', 'Enfant'], ['promo', 'Promotions']].map(([c, label]) => {
+            const on = c === (promo ? 'promo' : f.cat);
+            const to = c === 'promo' ? { ...f, cat: 'tous', sale: true } : { ...f, cat: c, sale: promo ? false : f.sale };
+            return <Link key={c} className={'chip' + (on ? ' is-on' : '')} aria-current={on ? 'page' : undefined} to={writeFilters(to)}>{label}</Link>;
+          })}
         </nav>
         <div className="toolbar__right">
           <label className="search"><Icon name="search" size={18} /><span className="sr-only">Rechercher une basket</span>

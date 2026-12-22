@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { fmt, ORDER_STATUS, PAYMENTS, plural, SHIPPING } from './data.js';
 import { backend, DEMO } from './lib/backend.js';
 import { HAS_PAYPAL, paypalLink } from './lib/paypal.js';
@@ -7,8 +7,9 @@ import { go, Link } from './router.jsx';
 import { useCatalog, useStore } from './store.jsx';
 import { useTitle } from './title.js';
 import { CardSkeletons, CartLine, DemoNote, EmptyCart, Icon, ProductCard, PromoBox, ShipBar, Summary } from './ui.jsx';
-import SlideCommit from './SlideCommit.jsx';
 import Combobox from './Combobox.jsx';
+
+const SlideCommit = lazy(() => import('./SlideCommit.jsx'));
 
 /* ================= Favoris ================= */
 export function Favorites() {
@@ -238,8 +239,8 @@ export function Checkout() {
           {!placed && <PromoBox />}
           {o ? <div className="sum-row sum-row--total"><span>Total TTC</span><strong>{fmt(o.total)}</strong></div> : <Summary withShipping />}
           <div className="co-slide" ref={slotRef}>
-            <SlideCommit label={`Glisser pour ${HAS_PAYPAL ? 'payer' : 'commander'} · ${fmt(o ? o.total : totals.total)}`} doneLabel={HAS_PAYPAL ? 'Direction PayPal' : 'Commande enregistrée'} errorLabel={slideError}
-              onConfirm={confirm} onDone={done} trackColor="#0b0e14" handleColor="#ffffff" successColor="#1f9d61" dangerColor="#e5484d" width={slotWidth} height={58} radius={29} holdMs={0} />
+            <Suspense fallback={<div className="co-slide__wait" />}><SlideCommit label={`Glisser pour ${HAS_PAYPAL ? 'payer' : 'commander'} · ${fmt(o ? o.total : totals.total)}`} doneLabel={HAS_PAYPAL ? 'Direction PayPal' : 'Commande enregistrée'} errorLabel={slideError}
+              onConfirm={confirm} onDone={done} trackColor="#0b0e14" handleColor="#ffffff" successColor="#1f9d61" dangerColor="#e5484d" width={slotWidth} height={58} radius={29} holdMs={0} /></Suspense>
           </div>
           <p className="legal">Cette commande implique une obligation de paiement. En la validant, vous acceptez les <Link to="/cgv" className="inline">conditions générales de vente</Link>.</p>
         </aside>

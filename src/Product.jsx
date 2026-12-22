@@ -80,7 +80,8 @@ export default function Product({ id }) {
   const left = size ? stockOf(p, size) : null;
   const max = size ? maxQty(p, size) : 1;
   const colors = p.model ? products.filter((x) => slug(x.model || '') === slug(p.model)) : [];
-  const related = products.filter((x) => x.id !== p.id && !soldOut(x))
+  const kid = p.cat === 'enfant'; // enfant et adulte ne se mélangent pas dans les suggestions
+  const related = products.filter((x) => x.id !== p.id && !soldOut(x) && (x.cat === 'enfant') === kid)
     .map((x) => [x, (x.style === p.style ? 2 : 0) + (x.cat === p.cat || inCat(x, p.cat) ? 1 : 0) - (colors.includes(x) ? 3 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([x]) => x);
 
   const buy = (then) => {
