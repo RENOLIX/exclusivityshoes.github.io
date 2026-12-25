@@ -71,9 +71,16 @@ export const BRANDS = [
   ['diadora', 'Diadora', 117, 40], ['skechers', 'Skechers', 138, 13], ['kappa', 'Kappa', 69, 54], ['umbro', 'Umbro', 83, 54],
   ['champion', 'Champion', 138, 25], ['birkenstock', 'Birkenstock', 138, 22], ['crocs', 'Crocs', 138, 25]
 ];
-// Grande bannière de l'accueil
-export const FEATURE = { product: 'nike-air-max-90-drift', cut: 'duo-air-max-90-drift', title: 'Air Max 90 Drift, sous les projecteurs.',
-  text: 'Languette vert canard, laçage serré, un tirant devant et un derrière pour l\'enfiler vite.' };
+/* Mosaïque « De tout près » : un gros plan par paire (public/img/detail-*.webp).
+   area : place dans la grille (a grande, c haute, f large). Une paire supprimée quitte la mosaïque toute seule. */
+export const CLOSEUPS = [
+  { product: 'nike-air-max-plus', img: 'detail-air-max-plus', area: 'a' },
+  { product: 'nike-force-1-low-lace-lils', img: 'detail-force-1-lace-lils', area: 'b' },
+  { product: 'nike-air-max-90-drift', img: 'detail-air-max-90-drift', area: 'c' },
+  { product: 'jordan-spizike-low-enfant', img: 'detail-spizike-low', area: 'd' },
+  { product: 'nike-air-force-1-07-flyease', img: 'detail-air-force-1', area: 'e' },
+  { product: 'nike-p-6000', img: 'detail-p-6000', area: 'f' }
+];
 
 /* Commandes */
 export const ORDER_STATUS = { nouvelle: 'Nouvelle', preparation: 'En préparation', expediee: 'Expédiée', livree: 'Livrée', annulee: 'Annulée' };

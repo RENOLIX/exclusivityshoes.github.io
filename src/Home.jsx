@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { BRANDS, CAT_THUMBS, CATS, FEATURE, fmt, FREE_SHIP, plural, RETURN_DAYS, SLIDES } from './data.js';
+import { BRANDS, CAT_THUMBS, CATS, CLOSEUPS, fmt, FREE_SHIP, plural, RETURN_DAYS, SLIDES } from './data.js';
 import { inCat, onSale } from './lib/shop.js';
 import { BASE, Link } from './router.jsx';
 import { useCatalog } from './store.jsx';
 import { useTitle } from './title.js';
-import { CardSkeletons, Icon, LoadError, NewsForm, ProductCard } from './ui.jsx';
+import { CardSkeletons, Icon, LoadError, NewsForm, Photo, ProductCard } from './ui.jsx';
 
 const media = (q) => window.matchMedia(q).matches;
 function useMedia(query) {
@@ -132,7 +132,6 @@ const TILES = [
   { key: 'promotions', to: '/boutique?promo=1', label: 'Promotions', has: onSale }
 ];
 const count = (n) => (n ? plural(n, 'modèle', 'modèles') : 'Bientôt');
-const BEAMS = [['8%', '-30deg'], ['20%', '-14deg'], ['52%', '-4deg'], ['66%', '6deg'], ['88%', '18deg'], ['96%', '32deg']];
 
 /* Bande de logos : la liste est doublée pour que la boucle soit invisible */
 function Brands() {
@@ -147,12 +146,25 @@ function Brands() {
   return <section ref={box} className={'brands' + (away ? ' is-away' : '')} aria-label="Marques"><div className="brands__track">{row(false)}{row(true)}</div></section>;
 }
 
+/* Un gros plan ; à la souris, la paire entière apparaît */
+function Closeup({ p, img, area }) {
+  const [over, setOver] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <Link className="closeup" style={{ '--area': area }} to={`/produit/${p.id}`} onPointerEnter={(e) => e.pointerType === 'mouse' && setOver(true)}>
+      <img src={`${BASE}img/${img}.webp`} alt="" loading="lazy" decoding="async" />
+      {over && <span className={'closeup__full' + (loaded ? ' is-ready' : '')} onLoadCapture={() => setLoaded(true)}><Photo name={p.images[0]} alt="" /></span>}
+      <span className="closeup__tag"><strong>{p.name.replace(/^Nike /, '')}</strong><span>{fmt(p.price)}</span></span>
+    </Link>
+  );
+}
+
 export default function Home() {
   useTitle('', 'Baskets basses, montantes et running pour homme, femme et enfant. Stock par pointure en direct, livraison offerte dès 100 €, retours gratuits pendant 30 jours.');
   const { products, byId, ready, error } = useCatalog();
   const news = products.filter((p) => p.isNew).slice(0, 4);
   const rest = products.filter((p) => !news.includes(p)).slice(0, 8);
-  const star = byId(FEATURE.product);
+  const close = CLOSEUPS.map((x) => ({ ...x, p: byId(x.product) })).filter((x) => x.p && x.p.active !== false);
   if (error && !ready) return <div className="container"><LoadError /></div>;
 
   return (
@@ -181,22 +193,10 @@ export default function Home() {
         </section>
       )}
 
-      {star && star.active !== false && (
+      {close.length > 1 && (
         <section className="container section">
-          <div className="feature">
-            <div className="feature__lights" aria-hidden="true">
-              {BEAMS.map(([x, a]) => <i key={x} className="beam" style={{ '--x': x, '--a': a }} />)}
-            </div>
-            <div className="feature__shoe" aria-hidden="true"><Cut name={FEATURE.cut} /></div>
-            <div className="feature__txt">
-              <h2>{FEATURE.title}</h2>
-              <p>{FEATURE.text}</p>
-              <div className="feature__row">
-                <Link className="btn btn--light" to={`/produit/${star.id}`}>Voir la paire <Icon name="arrow" size={18} /></Link>
-                <span>{fmt(star.price)}</span>
-              </div>
-            </div>
-          </div>
+          <div className="section__head"><h2>De tout près</h2></div>
+          <div className={'mosaic' + (close.length < CLOSEUPS.length ? ' mosaic--even' : '')}>{close.map((x) => <Closeup key={x.product} {...x} />)}</div>
         </section>
       )}
 
