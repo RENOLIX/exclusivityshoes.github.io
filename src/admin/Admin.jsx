@@ -761,11 +761,11 @@ function Products({ catalog, notify }) {
             </div>
 
             <label className="adm-field adm-field--full"><span>Nom affiché</span>
-              <input className="adm-input" value={edit.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex. : Parvis Sapin" aria-invalid={!!errors.name} />
+              <input className="adm-input" value={edit.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex. : Nike Air Max 90 Drift" aria-invalid={!!errors.name} />
               {errors.name && <em className="adm-error">{errors.name}</em>}
             </label>
             <label className="adm-field"><span>Modèle</span>
-              <input className="adm-input" list="adm-models" value={edit.model} onChange={(e) => set('model', e.target.value)} placeholder="Ex. : Parvis" />
+              <input className="adm-input" list="adm-models" value={edit.model} onChange={(e) => set('model', e.target.value)} placeholder="Ex. : Air Max 90 Drift" />
               <datalist id="adm-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
             </label>
             <label className="adm-field"><span>Coloris</span>

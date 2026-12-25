@@ -22,13 +22,13 @@ npm run dev
 
 1. **Informations de la boutique** : remplir [`src/config.js`](src/config.js) (contact, réseaux, mentions légales, adresse PayPal). Ce qui manque est surligné « à compléter » dans les pages légales, et rappelé à la fin de `npm run build`.
 2. **Base de données** : suivre la partie suivante.
-3. **Produits** : remplacer les 15 paires d'exemple depuis `/admin`. Leurs noms, prix, stocks et images sont inventés pour la démonstration.
+3. **Produits** : vérifier le prix et le stock de chaque paire dans `src/data.js` (sans base) ou dans `/admin` (avec Supabase).
 4. **Conditions** : relire la livraison, les retours et les conditions de vente ([`src/Info.jsx`](src/Info.jsx)). Les tarifs de livraison sont dans `src/config.js` **et** dans `supabase/schema.sql` (fonction `create_order`), à modifier ensemble.
 
 ## Relier Supabase
 
 1. Créer un projet sur [supabase.com](https://supabase.com).
-2. Dans **SQL Editor**, exécuter `supabase/schema.sql`, puis `supabase/seed.sql` (paires d'exemple, facultatif).
+2. Dans **SQL Editor**, exécuter `supabase/schema.sql`, puis `supabase/seed.sql` (catalogue de départ, facultatif).
 3. Dans **Authentication**, **Sign In / Providers**, **Email** : désactiver « Confirm email ».
 4. Dans **Project Settings**, **API Keys**, copier l'adresse du projet et la clé « publishable ».
    - sur l'ordinateur : dans un fichier `.env` (modèle : `.env.example`) ;
@@ -54,13 +54,11 @@ Une paire ajoutée dans l'admin est visible tout de suite. Pour que Google et le
 | Fichier | Contenu |
 | --- | --- |
 | `src/config.js` | réglages de la boutique |
-| `src/data.js` | paires d'exemple et carrousel d'accueil |
+| `src/data.js` | catalogue de départ, carrousel et bannière d'accueil |
 | `src/lib/shop.js` | règles : prix, stock, panier, filtres, pointures |
 | `src/lib/supabase.js`, `src/lib/local.js` | accès aux données (vraie base, démonstration) |
 | `src/admin/` | espace administrateur |
 | `supabase/` | tables, règles de sécurité et fonctions |
 | `tools/pages.mjs` | pages fixes, plan du site, page 404 |
-
-Les images des paires d'exemple sont des créations 3D sans marque, faites pour ce site.
 
 Les logos de la bande sous le carrousel appartiennent à leurs marques. La liste est dans `src/data.js` (`BRANDS`) : ne gardez que les marques réellement vendues.

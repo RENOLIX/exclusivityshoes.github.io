@@ -13,6 +13,7 @@ function Filters({ f, set, products }) {
   const sizes = [...new Set(products.flatMap((p) => sizesOf(p).filter((s) => stockOf(p, s) > 0)).concat(f.sizes))].sort((a, b) => a - b);
   const styles = [...new Set([...STYLES, ...products.map((p) => p.style)])].filter((s) => s && products.some((p) => p.style === s));
   const colors = [...new Set([...Object.keys(FAMILIES), ...products.map((p) => p.family)])].filter((c) => c && products.some((p) => p.family === c));
+  if (!products.length) return null;
   return (
     <div className="filters">
       <fieldset><legend>Pointure en stock</legend>
@@ -45,7 +46,8 @@ export default function Shop({ params }) {
   const set = (more) => go(writeFilters({ ...f, ...more }), { replace: true, keepScroll: true });
   const list = useMemo(() => applyFilters(products, f), [products, f]);
   const inCatalog = useMemo(() => applyFilters(products, readFilters({ cat: params.cat })), [products, params.cat]);
-  const active = countFilters(f);
+  const promo = f.sale && f.cat === 'tous'; // rayon Promotions : ce n'est pas un filtre en plus
+  const active = countFilters({ ...f, sale: promo ? false : f.sale });
 
   // Recherche : l'adresse suit la saisie avec un léger délai
   const [q, setQ] = useState(f.q);
@@ -63,10 +65,12 @@ export default function Shop({ params }) {
   const open = layer === 'filters';
   useTrap(open, panel);
 
-  const promo = f.sale && f.cat === 'tous';
   const title = promo ? 'Promotions' : f.cat === 'tous' ? 'Toutes les baskets' : `Baskets ${CATS[f.cat].toLowerCase()}`;
   useTitle(title, `${title} : filtrez par pointure en stock, style et couleur. Livraison offerte dès 100 €.`);
-  const clear = () => { typed.current = ''; setQ(''); go(writeFilters(readFilters({ cat: params.cat })), { replace: true, keepScroll: true }); };
+  // Rayon encore vide, sans filtre ni recherche : rien à « effacer »
+  const bare = !f.q && active === 0;
+  const soon = ready && bare && !list.length;
+  const clear = () => { typed.current = ''; setQ(''); go(writeFilters({ ...readFilters({ cat: params.cat }), sale: promo }), { replace: true, keepScroll: true }); };
 
   return (
     <div className="container shop">
@@ -95,20 +99,26 @@ export default function Shop({ params }) {
         </div>
       </div>
 
-      <div className="shop__cols">
-        <aside className={'shop__filters' + (open ? ' is-open' : '')} aria-label="Filtres" ref={panel}>
+      <div className={'shop__cols' + (soon ? ' is-bare' : '')}>
+        {!soon && <aside className={'shop__filters' + (open ? ' is-open' : '')} aria-label="Filtres" ref={panel}>
           <div className="shop__filters-head"><h2>Filtrer</h2><button type="button" className="icon-btn" onClick={() => setLayer(null)} aria-label="Fermer les filtres"><Icon name="x" /></button></div>
           <Filters f={f} set={set} products={inCatalog} />
           <div className="shop__filters-foot"><button type="button" className="btn btn--primary btn--block" onClick={() => setLayer(null)}>Voir {plural(list.length, 'paire', 'paires')}</button></div>
-        </aside>
+        </aside>}
         <div>
           <div className="count">
-            <span role="status">{ready ? plural(list.length, 'modèle', 'modèles') : 'Chargement…'}</span>
-            {(active > 0 || f.q) && <button type="button" onClick={clear}>Effacer les filtres</button>}
+            <span role="status" className={soon ? 'sr-only' : undefined}>{ready ? plural(list.length, 'modèle', 'modèles') : 'Chargement…'}</span>
+            {!bare && <button type="button" onClick={clear}>Effacer les filtres</button>}
           </div>
           {error && !ready ? <LoadError /> : (
             <div className="grid grid--3">
-              {!ready ? <CardSkeletons n={9} /> : list.length ? list.map((p, k) => <ProductCard key={p.id} p={p} eager={k < 3} heading="h2" />) : (
+              {!ready ? <CardSkeletons n={9} /> : list.length ? list.map((p, k) => <ProductCard key={p.id} p={p} eager={k < 3} heading="h2" />) : bare ? (
+                <div className="empty">
+                  <Icon name="box" size={36} /><h2>{promo ? 'Pas de promotion en ce moment' : 'Les premières paires arrivent bientôt'}</h2>
+                  <p>En attendant, découvrez les baskets déjà en boutique.</p>
+                  <Link className="btn btn--primary" to="/boutique">Voir toutes les baskets</Link>
+                </div>
+              ) : (
                 <div className="empty">
                   <Icon name="search" size={36} /><h2>Aucune paire ne correspond</h2>
                   <p>Essayez la pointure voisine, une autre couleur, ou effacez les filtres.</p>

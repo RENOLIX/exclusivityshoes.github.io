@@ -1,12 +1,12 @@
 /* Mode démonstration : les données vivent dans le navigateur (localStorage).
    Mêmes fonctions que supabase.js. Chaque visiteur a sa propre copie : rien n'est partagé ni transmis. */
 import { SEED_PRODUCTS, SEED_PROMOS } from '../data.js';
-import { norm, slug, stockOf } from './shop.js';
+import { mergeSeeds, norm, slug, stockOf } from './shop.js';
 
 export const name = 'local';
 export const authMode = 'demo';
 
-const KEYS = { products: 'exs_db_products', promos: 'exs_db_promos', orders: 'exs_db_orders', news: 'exs_db_news', session: 'exs_admin_session' };
+const KEYS = { products: 'exs_db_products', base: 'exs_db_base', promos: 'exs_db_promos', orders: 'exs_db_orders', news: 'exs_db_news', session: 'exs_admin_session' };
 const wait = () => new Promise((r) => setTimeout(r, 120)); // simule un aller-retour réseau
 
 function read(key, seed) {
@@ -20,7 +20,19 @@ function write(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); }
   catch { throw new Error('Stockage du navigateur plein ou indisponible.'); }
 }
-const products = () => read(KEYS.products, SEED_PRODUCTS);
+const VERSION = [...JSON.stringify(SEED_PRODUCTS)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+function products() {
+  const list = read(KEYS.products, null);
+  if (!Array.isArray(list)) return structuredClone(SEED_PRODUCTS);
+  const base = read(KEYS.base, null);
+  if (base?.v === VERSION) return list;
+  const known = base?.ids || list.map((p) => p.id).filter((id) => /^(parvis|cadence|rempart)-/.test(id)); // premières paires d'exemple
+  return mergeSeeds(list, structuredClone(SEED_PRODUCTS), known);
+}
+function writeProducts(list) {
+  write(KEYS.products, list);
+  write(KEYS.base, { v: VERSION, ids: SEED_PRODUCTS.map((p) => p.id) });
+}
 
 /* ---------- Produits ---------- */
 export async function listProducts() {
@@ -39,12 +51,12 @@ export async function saveProduct(input) {
   }
   const i = list.findIndex((x) => x.id === p.id);
   if (i >= 0) list[i] = p; else list.unshift(p);
-  write(KEYS.products, list);
+  writeProducts(list);
   return p;
 }
 export async function deleteProduct(id) {
   await wait();
-  write(KEYS.products, products().filter((p) => p.id !== id));
+  writeProducts(products().filter((p) => p.id !== id));
 }
 
 /* ---------- Codes promo ---------- */
@@ -77,7 +89,7 @@ function moveStock(lines, sign) { // -1 : la commande prend les paires, +1 : ell
     const p = list.find((x) => x.id === l.id);
     if (p) p.stock = { ...p.stock, [l.size]: Math.max(0, stockOf(p, l.size) + sign * l.qty) };
   }
-  write(KEYS.products, list);
+  writeProducts(list);
 }
 export async function listOrders() {
   await wait();

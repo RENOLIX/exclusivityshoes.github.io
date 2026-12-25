@@ -56,7 +56,7 @@ export function Toast({ text, className = 'toast' }) {
 }
 
 /* ---------- Photo ----------
-   name : nom d'image du site (parvis-craie-profil → public/img/parvis-craie-profil.webp et -s.webp)
+   name : nom d'image du site (air-max-90-drift-profil → public/img/air-max-90-drift-profil.webp et -s.webp)
    ou adresse complète d'une photo ajoutée depuis l'admin. */
 export const isUrl = (name) => /^(data:|https?:|blob:)/.test(name || '');
 export function Photo({ name, alt = '', eager = false, className, sizes = '(max-width: 640px) 50vw, 300px' }) {

@@ -136,7 +136,7 @@ export function StoreProvider({ children }) {
   }, [reload]);
 
   const value = useMemo(() => ({
-    cart, favs, promo: promo?.code || null, ship, layer, toast, order, bump,
+    cart, favs, favCount: favs.filter((id) => byId(id)).length, promo: promo?.code || null, ship, layer, toast, order, bump,
     count: cart.reduce((n, l) => n + l.qty, 0),
     totals: computeTotals(cart, promo?.percent, ship, byId),
     add, setQty, remove, toggleFav, applyPromo, removePromo: () => setPromo(null),

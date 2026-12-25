@@ -48,6 +48,11 @@ test('catégorie enfant : séparée des adultes, avec des pointures connues', ()
   for (const x of SEED_PRODUCTS) for (const s of Object.keys(x.stock)) assert.ok(ALL_SIZES.includes(s), `${x.id} ${s}`);
 });
 
+test('catalogue de départ : les anciennes paires partent, celles ajoutées dans l\'admin restent', () => {
+  const seeds = [{ id: 'neuve', price: 10 }];
+  assert.deepEqual(S.mergeSeeds([{ id: 'ajoutee' }, { id: 'ancienne' }, { id: 'neuve', price: 8 }], seeds, ['ancienne']), [{ id: 'ajoutee' }, { id: 'neuve', price: 10 }]);
+});
+
 test('filtres : mixte dans homme et femme, pointure en stock, recherche sans accent', () => {
   const all = [p, q]; const ids = (f) => S.applyFilters(all, { ...F, ...f }).map((x) => x.id);
   assert.deepEqual(ids({ cat: 'femme' }), ['a']);

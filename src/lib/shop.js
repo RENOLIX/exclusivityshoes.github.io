@@ -100,3 +100,7 @@ export function sizeForFoot(cm) {
   if (!(v >= 16.6 && v <= 30.6)) return null; // du 28 au 48
   return Math.ceil((v + 1.5) * 1.5 - 0.1);
 }
+
+/* Démonstration : le catalogue de départ a changé depuis la dernière visite. Les paires de départ
+   retenues par le navigateur sont remplacées, celles ajoutées dans l'admin sont gardées. */
+export const mergeSeeds = (stored, seeds, known) => [...stored.filter((p) => !known.includes(p.id) && !seeds.some((s) => s.id === p.id)), ...seeds];

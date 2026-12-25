@@ -16,7 +16,7 @@ import { Cart, Checkout, Confirmation, Favorites, NotFound, Track } from './page
 const Admin = lazy(() => import('./admin/Admin.jsx'));
 
 function Header({ route }) {
-  const { count, favs, bump, setLayer } = useStore();
+  const { count, favCount, bump, setLayer } = useStore();
   const on = route.name === 'boutique' ? route.params.cat || (route.params.promo === '1' ? 'promo' : 'tous') : null;
   const link = (cat, label) => <Link to={cat === 'tous' ? '/boutique' : cat === 'promo' ? '/boutique?promo=1' : `/boutique?cat=${cat}`} aria-current={on === cat ? 'page' : undefined}>{label}</Link>;
   return (
@@ -30,7 +30,7 @@ function Header({ route }) {
         </nav>
         <div className="header__actions">
           <Link className="icon-btn" to="/boutique?focus=1" aria-label="Rechercher"><Icon name="search" /></Link>
-          <Link className="icon-btn header__fav" to="/favoris" aria-label={`Mes favoris (${favs.length})`}><Icon name="heart" />{favs.length > 0 && <span className="count-dot count-dot--quiet">{favs.length}</span>}</Link>
+          <Link className="icon-btn header__fav" to="/favoris" aria-label={`Mes favoris (${favCount})`}><Icon name="heart" />{favCount > 0 && <span className="count-dot count-dot--quiet">{favCount}</span>}</Link>
           <button type="button" className="icon-btn" onClick={() => setLayer('cart')} aria-label={`Ouvrir le panier (${count})`}><Icon name="bag" />{count > 0 && <span key={bump} className={'count-dot' + (bump ? ' bump' : '')}>{count}</span>}</button>
         </div>
       </div>

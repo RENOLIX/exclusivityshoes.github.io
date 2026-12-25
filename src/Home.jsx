@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BRANDS, CATS, FEATURE, fmt, FREE_SHIP, plural, RETURN_DAYS, SLIDES } from './data.js';
+import { BRANDS, CAT_THUMBS, CATS, FEATURE, fmt, FREE_SHIP, plural, RETURN_DAYS, SLIDES } from './data.js';
 import { inCat, onSale } from './lib/shop.js';
 import { BASE, Link } from './router.jsx';
 import { useCatalog } from './store.jsx';
@@ -59,7 +59,7 @@ function HeroSlider() {
   const live = p && p.active !== false ? p : null;
 
   return (
-    <section ref={box} className={'hero' + (hold || stopped || away ? ' is-paused' : '')} aria-roledescription="carrousel" aria-label="À la une"
+    <section ref={box} className={'hero' + (hold || stopped || away ? ' is-paused' : '') + (n > 1 ? '' : ' hero--solo')} aria-roledescription="carrousel" aria-label="À la une"
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHold(true)} onPointerLeave={(e) => e.pointerType === 'mouse' && setHold(false)}
       onFocus={() => setHold(true)} onBlur={() => setHold(false)}
       onTouchStart={(e) => { startX.current = e.touches[0].clientX; }}
@@ -98,7 +98,7 @@ function HeroSlider() {
         </div>
       </div>
 
-      <div className="container hero__nav">
+      {n > 1 && <div className="container hero__nav">
         <button type="button" className="hero__pause" onClick={() => setStopped((v) => !v)} aria-label={stopped ? 'Reprendre le défilement' : 'Arrêter le défilement'}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{stopped ? <path d="M7 4.5v15l12-7.5z" /> : <path d="M6 5h4v14H6zM14 5h4v14h-4z" />}</svg>
         </button>
@@ -114,7 +114,7 @@ function HeroSlider() {
             <button type="button" key={ic} className="glass" onClick={f} aria-label={label}><Icon name={ic} /></button>
           ))}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
@@ -131,6 +131,7 @@ const TILES = [
   { key: 'enfant', to: '/boutique?cat=enfant', label: CATS.enfant, has: (p) => inCat(p, 'enfant') },
   { key: 'promotions', to: '/boutique?promo=1', label: 'Promotions', has: onSale }
 ];
+const count = (n) => (n ? plural(n, 'modèle', 'modèles') : 'Bientôt');
 const BEAMS = [['8%', '-30deg'], ['20%', '-14deg'], ['52%', '-4deg'], ['66%', '6deg'], ['88%', '18deg'], ['96%', '32deg']];
 
 /* Bande de logos : la liste est doublée pour que la boucle soit invisible */
@@ -166,9 +167,9 @@ export default function Home() {
       <nav className="container cats" aria-label="Catégories">
         {TILES.map((t) => (
           <Link key={t.key} className={`cat cat--${t.key}`} to={t.to}>
-            <img src={`${BASE}img/cat-${t.key}.webp`} alt="" width="420" height="327" decoding="async" />
+            {CAT_THUMBS[t.key] && <img src={`${BASE}img/${CAT_THUMBS[t.key]}.webp`} alt="" decoding="async" />}
             <strong>{t.label}</strong>
-            <span>{ready ? plural(products.filter(t.has).length, 'modèle', 'modèles') : ' '}</span>
+            <span>{ready ? count(products.filter(t.has).length) : ' '}</span>
           </Link>
         ))}
       </nav>
@@ -176,7 +177,7 @@ export default function Home() {
       {(!ready || news.length > 0) && (
         <section className="container section">
           <div className="section__head"><h2>Les nouveautés</h2><Link className="link" to="/boutique?tri=new">Tout voir <Icon name="arrow" size={16} /></Link></div>
-          <div className="grid">{ready ? news.map((p) => <ProductCard key={p.id} p={p} />) : <CardSkeletons n={4} />}</div>
+          <div className={'grid' + (ready && news.length === 1 ? ' grid--solo' : '')}>{ready ? news.map((p) => <ProductCard key={p.id} p={p} />) : <CardSkeletons n={4} />}</div>
         </section>
       )}
 
@@ -188,8 +189,8 @@ export default function Home() {
             </div>
             <div className="feature__shoe" aria-hidden="true"><Cut name={FEATURE.cut} /></div>
             <div className="feature__txt">
-              <h2>{star.name}, sous les projecteurs.</h2>
-              <p>Cuir noir, bande blanche, cheville tenue. Elle va avec tout et ne passe jamais inaperçue.</p>
+              <h2>{FEATURE.title}</h2>
+              <p>{FEATURE.text}</p>
               <div className="feature__row">
                 <Link className="btn btn--light" to={`/produit/${star.id}`}>Voir la paire <Icon name="arrow" size={18} /></Link>
                 <span>{fmt(star.price)}</span>
