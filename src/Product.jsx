@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATS, fmt, FREE_SHIP, RETURN_DAYS, SHIPPING, SHOP } from './data.js';
+import { CATS, fmt, FREE_SHIP, NO_PHOTO, RETURN_DAYS, SHIPPING, SHOP } from './data.js';
 import { discountPct, inCat, maxQty, onSale, sizesOf, slug, soldOut, stockOf } from './lib/shop.js';
 import { go, Link } from './router.jsx';
 import { useCatalog, useStore } from './store.jsx';
@@ -25,7 +25,7 @@ function Gallery({ p }) {
         onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (x0.current ?? e.changedTouches[0].clientX); if (n > 1 && Math.abs(dx) > 40) go2(dx < 0 ? 1 : -1); x0.current = null; }}>
         <FavButton p={p} className="card__fav" />
         <div className="pdp__zoom" style={zoom ? { transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}>
-          <Photo key={p.images[k]} name={p.images[k]} alt={`${p.name}, photo ${k + 1} sur ${n}`} eager sizes="(max-width: 900px) 100vw, 640px" />
+          <Photo key={p.images[k]} name={p.images[k]} alt={p.images[k] === NO_PHOTO ? `${p.name}, photo à venir` : `${p.name}, photo ${k + 1} sur ${n}`} eager sizes="(max-width: 900px) 100vw, 640px" />
         </div>
       </div>
       {n > 1 && (
@@ -65,7 +65,7 @@ export default function Product({ id }) {
     const s = document.createElement('script');
     s.type = 'application/ld+json';
     const abs = (n) => new URL(isUrl(n) ? n : `${import.meta.env.BASE_URL}img/${n}.webp`, window.location.origin).href;
-    s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.desc, color: p.color || undefined, sku: p.id, image: p.images.filter((i) => !i.startsWith('data:')).map(abs),
+    s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.desc, color: p.color || undefined, sku: p.id, image: p.images.filter((i) => i !== NO_PHOTO && !i.startsWith('data:')).map(abs),
       offers: { '@type': 'Offer', price: p.price.toFixed(2), priceCurrency: 'EUR', availability: `https://schema.org/${soldOut(p) ? 'OutOfStock' : 'InStock'}`, url: window.location.origin + window.location.pathname, seller: { '@type': 'Organization', name: SHOP.name } } }).replace(/</g, '\\u003c');
     document.head.append(s);
     return () => s.remove();
