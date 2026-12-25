@@ -10,7 +10,6 @@ export const ALL_SIZES = ['28', '29', '30', '31', '32', '33', '34', '35', '36', 
 export const SIZE_RUN = { homme: ['40', '41', '42', '43', '44', '45', '46'], femme: ['36', '37', '38', '39', '40', '41'], enfant: ['28', '29', '30', '31', '32', '33', '34', '35'], mixte: ['37', '38', '39', '40', '41', '42', '43', '44', '45'] };
 
 const each = (cat, n, sizes = SIZE_RUN[cat]) => Object.fromEntries(sizes.map((s) => [s, n])); // n paires par pointure
-export const NO_PHOTO = 'photo-a-venir'; // visuel d'attente, à remplacer par views('…') dès que les photos sont là
 const views = (id) => ['profil', 'profil-droit', 'dessus', 'semelle'].map((v) => `${id}-${v}`);
 /* Une entrée par coloris. Les coloris d'un même modèle partagent « model » : la fiche les propose côte à côte.
    images : fichiers de public/img, chacun en deux tailles (nom.webp et nom-s.webp). */
@@ -31,14 +30,14 @@ export const SEED_PRODUCTS = [
     cat: 'femme', style: 'Basse', price: 119.99, stock: each('femme', 5), isNew: true,
     images: views('p-6000'),
     desc: 'Mesh beige rosé, empiècements blancs et Swoosh argenté souligné de mauve. Lacets crème, semelle blanche striée et crampons beiges.' },
-  { id: 'adidas-grand-court-enfant', model: 'Grand Court enfant', name: 'Adidas Grand Court', color: 'Blanc et rose clair', family: 'Blanc', swatch: ['#ffffff', '#e8a7b5'],
-    cat: 'enfant', style: 'Basse', price: 39.99, stock: each('enfant', 5, ['28', '29', '30', '31', '32', '33', '34']), isNew: true,
-    images: [NO_PHOTO],
-    desc: 'Toute blanche, avec trois bandes rose irisé. Une bande scratch facile à ouvrir en plus des lacets, et une semelle extérieure en caoutchouc qui accroche bien au sol.' },
-  { id: 'adidas-advantage-enfant', model: 'Advantage enfant', name: 'Adidas Advantage', color: 'Blanc et vert', family: 'Blanc', swatch: ['#ffffff', '#1f8a5c'],
-    cat: 'enfant', style: 'Basse', price: 39.99, stock: each('enfant', 5, ['35', '36', '37', '38', '39']), isNew: true,
-    images: [NO_PHOTO],
-    desc: 'Blanche, perforée sur le côté, avec un talon vert. Tige en cuir synthétique qui tient bien le pied, laçage facile et semelle extérieure en caoutchouc.' }
+  { id: 'jordan-spizike-low-enfant', model: 'Spizike Low enfant', name: 'Jordan Spizike Low', color: 'Blanc et gris ciment', family: 'Blanc', swatch: ['#ffffff', '#c3c8ca'],
+    cat: 'enfant', style: 'Basse', price: 129.99, stock: each('enfant', 5, ['36', '38', '39', '40']), isNew: true,
+    images: [...views('spizike-low').slice(0, 2), 'spizike-low-paire', ...views('spizike-low').slice(2)],
+    desc: 'Toute blanche, avec des touches gris ciment mouchetées et un filet noir sur le côté. Bulle Air visible au talon, tirant à l\'arrière et logo Jordan rouge sous la semelle.' },
+  { id: 'nike-force-1-low-lace-lils', model: 'Force 1 Low Lace Lils', name: 'Nike Force 1 Low Lace Lils', color: 'Bleu ciel, blanc et orange', family: 'Bleu', swatch: ['#a9cdf2', '#f0ae66'],
+    cat: 'enfant', style: 'Basse', price: 69.99, stock: each('enfant', 5, ['28', '30', '31', '32', '33', '34', '35']), isNew: true,
+    images: views('force-1-lace-lils'),
+    desc: 'Bleu ciel et blanche, avec un Swoosh et un talon en bouclette orange. Lacets bleus tressés et petit personnage brodé à l\'arrière.' }
 ].map((p, i) => ({ active: true, ...p, position: i }));
 
 export const SEED_PROMOS = [{ code: 'BIENVENUE10', percent: 10, active: true }];
@@ -52,10 +51,15 @@ export const SLIDES = [
   { product: 'nike-air-force-1-07-flyease', cut: 'hero-air-force-1-07-flyease', word: 'FORCE 1', tag: 'Nouveauté femme', title: 'Air Force 1 \'07 FlyEase',
     text: 'Toute blanche, du bout perforé à la semelle, et facile à enfiler.', from: '#d4533a', to: '#3a0d10', glow: '#f59a78' },
   { product: 'nike-p-6000', cut: 'hero-p-6000', word: 'P-6000', tag: 'Nouveauté femme', title: 'Nike P-6000',
-    text: 'Mesh beige rosé, empiècements blancs et Swoosh argenté.', from: '#a94f72', to: '#2c0d1f', glow: '#e79ab4' }
+    text: 'Mesh beige rosé, empiècements blancs et Swoosh argenté.', from: '#a94f72', to: '#2c0d1f', glow: '#e79ab4' },
+  { product: 'jordan-spizike-low-enfant', cut: 'hero-spizike-low', word: 'SPIZIKE', tag: 'Nouveauté enfant', title: 'Jordan Spizike Low',
+    text: 'Blanche et gris ciment moucheté, avec la bulle Air au talon.', from: '#5f7596', to: '#0f1624', glow: '#a9bedd' },
+  { product: 'nike-force-1-low-lace-lils', cut: 'hero-force-1-lace-lils', word: 'LILS', tag: 'Nouveauté enfant', title: 'Force 1 Low Lace Lils',
+    text: 'Bleu ciel, Swoosh en bouclette orange et petit personnage au talon.', from: '#cf7a1c', to: '#3a1a06', glow: '#f7bd6a' }
 ];
-// Vignettes des catégories (public/img/cat-*.webp). Sans vignette, la carte affiche seulement son nom.
-export const CAT_THUMBS = { homme: 'cat-homme', femme: 'cat-femme' };
+/* Visuels des catégories (public/img/cat-*). Ils sont permanents : ils ne dépendent d'aucune paire et restent affichés
+   même si un rayon est vide. Ne pas les supprimer avec les photos d'une paire. */
+export const CAT_THUMBS = { homme: 'cat-homme.webp', femme: 'cat-femme.webp', enfant: 'cat-enfant.webp', promotions: 'cat-promotions.svg' };
 /* Bande de logos sous le carrousel : [fichier de public/img/marques, nom, largeur, hauteur].
    Ne gardez que les marques réellement vendues : supprimer une ligne suffit. */
 export const BRANDS = [

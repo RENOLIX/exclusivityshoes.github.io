@@ -167,7 +167,7 @@ export default function Home() {
       <nav className="container cats" aria-label="Catégories">
         {TILES.map((t) => (
           <Link key={t.key} className={`cat cat--${t.key}`} to={t.to}>
-            {CAT_THUMBS[t.key] && <img src={`${BASE}img/${CAT_THUMBS[t.key]}.webp`} alt="" decoding="async" />}
+            {CAT_THUMBS[t.key] && <img src={`${BASE}img/${CAT_THUMBS[t.key]}`} alt="" decoding="async" />}
             <strong>{t.label}</strong>
             <span>{ready ? count(products.filter(t.has).length) : ' '}</span>
           </Link>
