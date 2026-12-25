@@ -10,13 +10,18 @@ export const ALL_SIZES = ['28', '29', '30', '31', '32', '33', '34', '35', '36', 
 export const SIZE_RUN = { homme: ['40', '41', '42', '43', '44', '45', '46'], femme: ['36', '37', '38', '39', '40', '41'], enfant: ['28', '29', '30', '31', '32', '33', '34', '35'], mixte: ['37', '38', '39', '40', '41', '42', '43', '44', '45'] };
 
 const each = (cat, n) => Object.fromEntries(SIZE_RUN[cat].map((s) => [s, n])); // n paires par pointure
+const views = (id) => ['profil', 'profil-droit', 'dessus', 'semelle'].map((v) => `${id}-${v}`);
 /* Une entrée par coloris. Les coloris d'un même modèle partagent « model » : la fiche les propose côte à côte.
    images : fichiers de public/img, chacun en deux tailles (nom.webp et nom-s.webp). */
 export const SEED_PRODUCTS = [
   { id: 'nike-air-max-90-drift', model: 'Air Max 90 Drift', name: 'Nike Air Max 90 Drift', color: 'Noir et vert canard', family: 'Noir', swatch: ['#1b1c1f', '#1d4a52'],
     cat: 'homme', style: 'Basse', price: 149.99, stock: each('homme', 5), isNew: true,
-    images: ['profil', 'profil-droit', 'dessus', 'semelle'].map((v) => `air-max-90-drift-${v}`),
-    desc: 'Tige en ripstop gris, empiècements vert canard et bande noire. Bulle Air visible au talon, semelle crantée, tirants à la languette et au talon pour l\'enfiler d\'un geste.' }
+    images: views('air-max-90-drift'),
+    desc: 'Tige en ripstop gris, empiècements vert canard et bande noire. Bulle Air visible au talon, semelle crantée, tirants à la languette et au talon pour l\'enfiler d\'un geste.' },
+  { id: 'nike-air-max-plus', model: 'Air Max Plus', name: 'Nike Air Max Plus', color: 'Lavande, blanc et gris', family: 'Violet', swatch: ['#cfd0ee', '#5f6063'],
+    cat: 'homme', style: 'Basse', price: 189.99, stock: each('homme', 5), isNew: true,
+    images: views('air-max-plus'),
+    desc: 'Mesh lavande traversé de nervures dégradées, renforts gris et lacets blancs. Bulles Air visibles à l\'avant et au talon, semelle blanche sur crampons noirs.' }
 ].map((p, i) => ({ active: true, ...p, position: i }));
 
 export const SEED_PROMOS = [{ code: 'BIENVENUE10', percent: 10, active: true }];
@@ -24,7 +29,9 @@ export const SEED_PROMOS = [{ code: 'BIENVENUE10', percent: 10, active: true }];
 /* Carrousel d'accueil. cut : basket détourée (public/img/hero-*.webp) ; from / to : couleurs du décor. */
 export const SLIDES = [
   { product: 'nike-air-max-90-drift', cut: 'hero-air-max-90-drift', word: 'AIR MAX', tag: 'Nouveauté', title: 'Air Max 90 Drift',
-    text: 'Ripstop gris, vert canard et noir, avec la bulle Air visible au talon.', from: '#2f9a9c', to: '#062326', glow: '#9be6de' }
+    text: 'Ripstop gris, vert canard et noir, avec la bulle Air visible au talon.', from: '#2f9a9c', to: '#062326', glow: '#9be6de' },
+  { product: 'nike-air-max-plus', cut: 'hero-air-max-plus', word: 'MAX PLUS', tag: 'Nouveauté', title: 'Air Max Plus',
+    text: 'Mesh lavande, nervures dégradées et bulles Air de l\'avant au talon.', from: '#4f47ad', to: '#120f38', glow: '#8b84e6' }
 ];
 // Vignettes des catégories (public/img/cat-*.webp). Sans vignette, la carte affiche seulement son nom.
 export const CAT_THUMBS = { homme: 'cat-homme' };

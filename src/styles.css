@@ -178,6 +178,7 @@ main:focus { outline: none; }
 
 /* ---------- Carte produit ---------- */
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 20px; }
+.grid.grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid > .empty { grid-column: 1 / -1; }
 /* Une seule nouveauté : photo à gauche, informations à droite */
