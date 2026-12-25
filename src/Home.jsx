@@ -72,7 +72,7 @@ function HeroSlider() {
 
       {SLIDES.map((x, k) => (
         <div key={x.product} className={'slide' + (k === i ? ' is-active' : k === from ? ' is-prev' : '')} style={{ '--from': x.from, '--to': x.to, '--glow': x.glow }} aria-hidden="true">
-          <div className="slide__word">{x.word}</div>
+          <div className={'slide__word' + (x.word.length > 7 ? ' slide__word--long' : '')}>{x.word}</div>
           <div className="slide__shoe">{(seen.includes(k) || k === i) && <Cut name={x.cut} eager={k === 0} />}</div>
         </div>
       ))}
@@ -177,7 +177,7 @@ export default function Home() {
       {(!ready || news.length > 0) && (
         <section className="container section">
           <div className="section__head"><h2>Les nouveautés</h2><Link className="link" to="/boutique?tri=new">Tout voir <Icon name="arrow" size={16} /></Link></div>
-          <div className={'grid' + (ready && news.length < 4 ? ['', ' grid--solo', ' grid--2', ' grid--3'][news.length] : '')}>{ready ? news.map((p) => <ProductCard key={p.id} p={p} />) : <CardSkeletons n={4} />}</div>
+          <div className={'grid' + (ready && news.length < 5 ? ['', ' grid--solo', ' grid--2', ' grid--3', ' grid--4'][news.length] : '')}>{ready ? news.map((p) => <ProductCard key={p.id} p={p} />) : <CardSkeletons n={4} />}</div>
         </section>
       )}
 

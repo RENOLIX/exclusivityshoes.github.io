@@ -21,7 +21,15 @@ export const SEED_PRODUCTS = [
   { id: 'nike-air-max-plus', model: 'Air Max Plus', name: 'Nike Air Max Plus', color: 'Lavande, blanc et gris', family: 'Violet', swatch: ['#cfd0ee', '#5f6063'],
     cat: 'homme', style: 'Basse', price: 189.99, stock: each('homme', 5), isNew: true,
     images: views('air-max-plus'),
-    desc: 'Mesh lavande traversé de nervures dégradées, renforts gris et lacets blancs. Bulles Air visibles à l\'avant et au talon, semelle blanche sur crampons noirs.' }
+    desc: 'Mesh lavande traversé de nervures dégradées, renforts gris et lacets blancs. Bulles Air visibles à l\'avant et au talon, semelle blanche sur crampons noirs.' },
+  { id: 'nike-air-force-1-07-flyease', model: 'Air Force 1 \'07 FlyEase', name: 'Nike Air Force 1 \'07 FlyEase', color: 'Blanc', family: 'Blanc', swatch: ['#ffffff', '#dcdce4'],
+    cat: 'femme', style: 'Basse', price: 119.99, stock: each('femme', 5), isNew: true,
+    images: views('air-force-1-07-flyease'),
+    desc: 'La Air Force 1 toute blanche, en version FlyEase, pensée pour s\'enfiler facilement. Bout perforé, Swoosh ton sur ton, plaque AF1 sur les lacets et semelle épaisse marquée AIR.' },
+  { id: 'nike-p-6000', model: 'P-6000', name: 'Nike P-6000', color: 'Blanc, beige rosé et argent', family: 'Beige', swatch: ['#ece9e6', '#d9c6bd'],
+    cat: 'femme', style: 'Basse', price: 119.99, stock: each('femme', 5), isNew: true,
+    images: views('p-6000'),
+    desc: 'Mesh beige rosé, empiècements blancs et Swoosh argenté souligné de mauve. Lacets crème, semelle blanche striée et crampons beiges.' }
 ].map((p, i) => ({ active: true, ...p, position: i }));
 
 export const SEED_PROMOS = [{ code: 'BIENVENUE10', percent: 10, active: true }];
@@ -31,10 +39,14 @@ export const SLIDES = [
   { product: 'nike-air-max-90-drift', cut: 'hero-air-max-90-drift', word: 'AIR MAX', tag: 'Nouveauté', title: 'Air Max 90 Drift',
     text: 'Ripstop gris, vert canard et noir, avec la bulle Air visible au talon.', from: '#2f9a9c', to: '#062326', glow: '#9be6de' },
   { product: 'nike-air-max-plus', cut: 'hero-air-max-plus', word: 'MAX PLUS', tag: 'Nouveauté', title: 'Air Max Plus',
-    text: 'Mesh lavande, nervures dégradées et bulles Air de l\'avant au talon.', from: '#4f47ad', to: '#120f38', glow: '#8b84e6' }
+    text: 'Mesh lavande, nervures dégradées et bulles Air de l\'avant au talon.', from: '#4f47ad', to: '#120f38', glow: '#8b84e6' },
+  { product: 'nike-air-force-1-07-flyease', cut: 'hero-air-force-1-07-flyease', word: 'FORCE 1', tag: 'Nouveauté femme', title: 'Air Force 1 \'07 FlyEase',
+    text: 'Toute blanche, du bout perforé à la semelle, et facile à enfiler.', from: '#d4533a', to: '#3a0d10', glow: '#f59a78' },
+  { product: 'nike-p-6000', cut: 'hero-p-6000', word: 'P-6000', tag: 'Nouveauté femme', title: 'Nike P-6000',
+    text: 'Mesh beige rosé, empiècements blancs et Swoosh argenté.', from: '#a94f72', to: '#2c0d1f', glow: '#e79ab4' }
 ];
 // Vignettes des catégories (public/img/cat-*.webp). Sans vignette, la carte affiche seulement son nom.
-export const CAT_THUMBS = { homme: 'cat-homme' };
+export const CAT_THUMBS = { homme: 'cat-homme', femme: 'cat-femme' };
 /* Bande de logos sous le carrousel : [fichier de public/img/marques, nom, largeur, hauteur].
    Ne gardez que les marques réellement vendues : supprimer une ligne suffit. */
 export const BRANDS = [
