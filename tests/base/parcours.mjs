@@ -1,9 +1,11 @@
 /* Le vrai site dans un vrai navigateur, sur une base de test : inscription, commande, puis chaque page de l'admin.
+   « fonctions » essaie chaque action, « vues » photographie chaque page et cherche les débordements.
    Lancé par GitHub (.github/workflows/deploy.yml). Les captures d'écran sont gardées avec le résultat. */
 import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 
+const VIEWS = process.argv[2] === 'vues';
 const SITE = 'http://127.0.0.1:5190';
 const DB = 'http://127.0.0.1:8080/v1/projects/exclusiviter-2711d/databases/(default)/documents/';
 const PASS = { chef: 'essai-chef-' + Date.now(), client: 'essai-client-' + Date.now(), vendeur: 'essai-vendeur-' + Date.now() };
@@ -53,6 +55,7 @@ const chef = await visitor('admin'), v = await visitor('visiteur'), cl = await v
 const DRIFT = 'nike-air-max-90-drift', PLUS = 'nike-air-max-plus', AF1 = 'nike-air-force-1-07-flyease';
 let num;
 
+const main = async () => {
 /* ---------- Premier administrateur ---------- */
 await step('admin : le premier compte demande seulement nom, e-mail, mot de passe', async () => {
   await open(chef, '/admin');
@@ -281,29 +284,44 @@ await step('équipe : créer un employé, ses pages, retirer son accès', async 
   await chef.getByRole('button', { name: 'Ajouter une personne' }).click(); await chef.locator('#adm-user').getByLabel('Nom').fill('Karim Benali'); await chef.getByLabel('Adresse e-mail').fill('karim@exemple.fr'); await chef.getByRole('button', { name: 'Créer le compte' }).click(); await toast(chef, 'avait déjà un compte client'); same('rôle', (await read('users')).find((u) => u.email === 'karim@exemple.fr').role, 'employe');
 }, chef);
 
+};
+
 /* ---------- Toutes les pages, ordinateur et téléphone : captures et débordements ---------- */
+const views = async () => {
+await step('préparer : administrateur, client, commandes, message', async () => {
+  await open(chef, '/admin'); await chef.locator('[name=name]').fill('Chef Boutique'); await chef.locator('[name=email]').fill('chef@exemple.fr'); await chef.locator('[name=password]').fill(PASS.chef); await chef.getByRole('button', { name: 'Créer mon compte' }).click();
+  await until('catalogue de départ', async () => (await read('products')).length === 6 && (await read('settings/shop')) && (await read('settings/home')));
+  await open(cl, '/compte'); await cl.getByRole('button', { name: 'Je m\'inscris' }).click(); await cl.locator('#name').fill('Karim Benali'); await cl.locator('#email').fill('karim.benali.adresse-assez-longue@exemple.fr'); await cl.locator('#password').fill(PASS.client); await cl.getByRole('button', { name: 'Créer mon compte' }).click(); await has(cl, 'Bonjour Karim');
+  await cl.locator('#tel').fill('0612345678'); await cl.locator('#adresse').fill('3 avenue Foch'); await cl.locator('#cp').fill('75001'); await until('Paris', async () => (await cl.locator('#ville').inputValue()) === 'Paris'); await cl.locator('form.panel').getByRole('button', { name: 'Enregistrer', exact: true }).click(); await has(cl, 'Adresse enregistrée.');
+  for (const list of [[[PLUS, '43'], [DRIFT, '42'], [AF1, '38']], [[DRIFT, '44']]]) { for (const [id, size] of list) await add(cl, id, size); await open(cl, '/commande'); await until('Paris', async () => (await cl.locator('#ville').inputValue()) === 'Paris'); await slide(cl); await until('confirmation', () => cl.url().endsWith('/confirmation')); }
+  await open(cl, '/contact'); await cl.locator('#msg-name').fill('Karim Benali'); await cl.locator('#msg-email').fill('karim.benali.adresse-assez-longue@exemple.fr'); await cl.locator('#msg-text').fill('Bonjour, quand la Drift revient-elle en 47 ? '.repeat(4)); await cl.getByRole('button', { name: 'Envoyer' }).click(); await has(cl, 'Message envoyé');
+  await cl.locator('#news-footer').fill('karim@exemple.fr'); await cl.locator('.footer__news').getByRole('button', { name: 'S\'inscrire' }).click(); await has(cl, 'votre inscription est enregistrée');
+}, cl);
 const PAGES = { chef: ['', 'commandes', 'produits', 'clients', 'messages', 'codes', 'abonnes', 'accueil', 'reglages', 'utilisateurs'].map((x) => '/admin' + (x && '/' + x)), cl: ['/', '/boutique', '/produit/' + DRIFT, '/panier', '/commande', '/compte', '/contact', '/suivi', '/livraison-retours', '/mentions-legales', '/confidentialite', '/cgv', '/favoris', '/rien'] };
 await add(cl, DRIFT, '41');
 for (const [w, h, label] of [[1366, 850, 'pc'], [390, 844, 'tel'], [360, 740, 'petit']]) {
-  for (const [who, list] of Object.entries(PAGES)) {
+  await Promise.all(Object.entries(PAGES).map(async ([who, list]) => {
     const p = who === 'chef' ? chef : cl;
     await p.setViewportSize({ width: w, height: h });
     await step(`${label} : ${who === 'chef' ? 'admin' : 'boutique'} sans débordement`, async () => {
       const wide = [];
       for (const path of list) {
-        await open(p, path); await sleep(900);
+        await open(p, path); await sleep(800);
         const over = await p.evaluate(() => ({ o: document.documentElement.scrollWidth - window.innerWidth, who: [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > window.innerWidth + 1 && getComputedStyle(e).position !== 'fixed'; }).slice(0, 3).map((e) => e.className || e.tagName) }));
         if (over.o > 1) wide.push(`${path} +${over.o}px ${over.who}`);
         if (label !== 'petit') await p.screenshot({ path: `captures/${label}-${path.replace(/\W+/g, '-').replace(/^-/, '') || 'accueil'}.png`, fullPage: true });
       }
       if (wide.length) throw new Error(wide.join('\n'));
     }, p);
-  }
+  }));
 }
 await step('téléphone : menu de l\'admin', async () => {
   await chef.setViewportSize({ width: 390, height: 844 }); await open(chef, '/admin'); await chef.getByRole('button', { name: 'Ouvrir le menu' }).click(); await sleep(500); await chef.screenshot({ path: 'captures/tel-admin-menu.png' });
   await chef.locator('.adm-nav').getByRole('link', { name: 'Réglages' }).click(); await until('page', async () => (await text(chef, '.adm-top h1')) === 'Réglages'); await sleep(400); if (await chef.locator('.adm-side').evaluate((e) => e.getBoundingClientRect().right > 1 && getComputedStyle(e).visibility === 'visible')) throw new Error('menu resté ouvert');
 }, chef);
+};
+
+await (VIEWS ? views() : main());
 await step('aucune erreur dans la console du navigateur', async () => { if (noise.length) throw new Error([...new Set(noise)].slice(0, 12).join('\n')); });
 
 await browser.close();

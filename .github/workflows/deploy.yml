@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        essai: [regles, parcours]
+        essai: [regles, fonctions, vues]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -47,14 +47,14 @@ jobs:
       - run: npm ci
       - run: npm install --no-save --no-audit --no-fund firebase-tools@16 @firebase/rules-unit-testing@6 playwright-core
       - run: npx vite build --outDir essai
-        if: matrix.essai == 'parcours'
+        if: matrix.essai != 'regles'
         env:
           VITE_EMULATOR: 127.0.0.1
-      - run: npx firebase emulators:exec --only auth,firestore --project exclusiviter-2711d "node ${{ matrix.essai == 'regles' && '--test ' || '' }}tests/base/${{ matrix.essai }}.mjs"
+      - run: npx firebase emulators:exec --only auth,firestore --project exclusiviter-2711d "node ${{ matrix.essai == 'regles' && '--test tests/base/regles.mjs' || format('tests/base/parcours.mjs {0}', matrix.essai) }}"
       - uses: actions/upload-artifact@v5
-        if: ${{ !cancelled() && matrix.essai == 'parcours' }}
+        if: ${{ always() && matrix.essai != 'regles' }}
         with:
-          name: captures
+          name: captures-${{ matrix.essai }}
           path: captures
           retention-days: 7
 

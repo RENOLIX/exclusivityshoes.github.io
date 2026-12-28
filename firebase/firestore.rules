@@ -59,26 +59,33 @@ service cloud.firestore {
     }
 
     /* ---------- Catalogue ---------- */
-    // Achat : seul le stock des pointures commandées baisse, exactement de la quantité inscrite dans une commande créée au même instant.
-    function took(lines, i, id) { // la ligne i de la commande, si elle concerne cette paire, a bien été retirée du stock
-      return i >= lines.size() || lines[i].id != id || (
-        request.resource.data.stock[lines[i].size] == resource.data.stock[lines[i].size] - lines[i].qty
-        && request.resource.data.stock[lines[i].size] >= 0);
+    /* Achat : chaque paire vérifie ses propres lignes dans la commande créée au même instant (prix, nom, quantité),
+       et seul le stock des pointures commandées baisse, exactement de la quantité achetée.
+       La vérification est répartie entre les paires et la commande : Firestore limite chaque document à 1000 calculs. */
+    function sold(line, p, stock) {
+      return line.keys().hasOnly(['id', 'name', 'img', 'size', 'qty', 'unit'])
+        && line.qty is int && line.qty >= 1 && line.qty <= 10
+        && line.unit == p.price && line.name == p.name && text(line.img, 300)
+        && stock[line.size] == p.stock[line.size] - line.qty && stock[line.size] >= 0;
     }
-    function sizeAt(lines, i, id) { return i < lines.size() && lines[i].id == id ? [lines[i].size] : []; }
-    function bought(id) {
-      let order = getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data;
+    function took(l, i, id) { return i >= l.size() || l[i].id != id || sold(l[i], resource.data, request.resource.data.stock); }
+    function sizeAt(l, i, id) { return i < l.size() && l[i].id == id ? [l[i].size] : []; }
+    function sizes(l, id) {
+      return sizeAt(l, 0, id).concat(sizeAt(l, 1, id)).concat(sizeAt(l, 2, id)).concat(sizeAt(l, 3, id))
+        .concat(sizeAt(l, 4, id)).concat(sizeAt(l, 5, id)).concat(sizeAt(l, 6, id)).concat(sizeAt(l, 7, id));
+    }
+    function onlySizes(moved, wanted) { return moved.hasOnly(wanted) && moved.size() == wanted.size(); } // pas de ligne en double
+    function bought(id, order) {
       let l = order.lines;
-      return order.createdAt == request.time
-        && request.resource.data.stock.diff(resource.data.stock).affectedKeys().hasOnly(
-          sizeAt(l, 0, id).concat(sizeAt(l, 1, id)).concat(sizeAt(l, 2, id)).concat(sizeAt(l, 3, id))
-            .concat(sizeAt(l, 4, id)).concat(sizeAt(l, 5, id)).concat(sizeAt(l, 6, id)).concat(sizeAt(l, 7, id)))
+      return order.createdAt == request.time && resource.data.get('active', true) != false
+        && onlySizes(request.resource.data.stock.diff(resource.data.stock).affectedKeys(), sizes(l, id))
         && took(l, 0, id) && took(l, 1, id) && took(l, 2, id) && took(l, 3, id)
         && took(l, 4, id) && took(l, 5, id) && took(l, 6, id) && took(l, 7, id);
     }
     match /products/{id} {
       allow read: if true;
-      allow update: if (changed().hasOnly(['stock', 'lastOrder']) && changed().hasAll(['stock', 'lastOrder']) && bought(id)) || isStaff();
+      allow update: if (changed().hasOnly(['stock', 'lastOrder']) && changed().hasAll(['stock', 'lastOrder'])
+        && bought(id, getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data)) || isStaff();
       allow create, delete: if isStaff();
     }
     // Photos ajoutées depuis l'admin (réduites à l'envoi, 1 Mo au plus par document)
@@ -98,17 +105,14 @@ service cloud.firestore {
 
     /* ---------- Commandes ----------
        Tout est recalculé ici : prix du catalogue, remise, livraison, total. Un montant modifié dans le navigateur est refusé. */
-    function lineOk(lines, i, order) {
-      return i >= lines.size() || (
-        lines[i].keys().hasOnly(['id', 'name', 'img', 'size', 'qty', 'unit'])
-        && lines[i].qty is int && lines[i].qty >= 1 && lines[i].qty <= 10
-        && text(lines[i].img, 300)
-        && sold(getAfter(/databases/$(database)/documents/products/$(lines[i].id)).data, lines[i], order));
+    // Chaque paire de la commande a été mise à jour en même temps : ses lignes ont donc été vérifiées plus haut
+    function lineOk(l, i, num) { return i >= l.size() || getAfter(/databases/$(database)/documents/products/$(l[i].id)).data.lastOrder == num; }
+    function linesOk(l, num) {
+      return l.size() >= 1 && l.size() <= 8
+        && lineOk(l, 0, num) && lineOk(l, 1, num) && lineOk(l, 2, num) && lineOk(l, 3, num)
+        && lineOk(l, 4, num) && lineOk(l, 5, num) && lineOk(l, 6, num) && lineOk(l, 7, num);
     }
-    function sold(p, line, order) {
-      return p.lastOrder == order && p.get('active', true) != false && p.price == line.unit && p.name == line.name;
-    }
-    function amount(lines, i) { return i < lines.size() ? lines[i].unit * lines[i].qty : 0; }
+    function amount(l, i) { return i < l.size() ? l[i].unit * l[i].qty : 0; }
     function rebate(code) {
       return code == null ? 0 : promoPercent(get(/databases/$(database)/documents/promos/$(code)).data);
     }
@@ -146,11 +150,7 @@ service cloud.firestore {
         && request.resource.data.shipping.keys().hasOnly(['method', 'label', 'delay', 'price'])
         && text(request.resource.data.shipping.label, 80) && text(request.resource.data.shipping.delay, 120)
         && personOk(request.resource.data.customer, request.resource.data.address)
-        && request.resource.data.lines.size() >= 1 && request.resource.data.lines.size() <= 8
-        && lineOk(request.resource.data.lines, 0, num) && lineOk(request.resource.data.lines, 1, num)
-        && lineOk(request.resource.data.lines, 2, num) && lineOk(request.resource.data.lines, 3, num)
-        && lineOk(request.resource.data.lines, 4, num) && lineOk(request.resource.data.lines, 5, num)
-        && lineOk(request.resource.data.lines, 6, num) && lineOk(request.resource.data.lines, 7, num)
+        && linesOk(request.resource.data.lines, num)
         && moneyOk(request.resource.data);
       allow update: if isStaff() && changed().hasOnly(['status', 'paid', 'updatedAt', 'carrier', 'tracking', 'memo']);
       allow delete: if isAdmin();

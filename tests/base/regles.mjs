@@ -80,6 +80,9 @@ describe('commandes acceptées', () => {
   test('express, toujours payant', () => oui(buy(guest(), [[B.id, '42', 1]], { method: 'express' })));
   test('huit paires différentes', () => oui(buy(guest(), Array.from({ length: 8 }, (_, i) => ['p' + i, '40', 1]))));
   test('huit paires différentes, code promo, client connecté', () => oui(buy(as('client'), Array.from({ length: 8 }, (_, i) => ['p' + i, '42.5', 2]), { promo: 'DIX', percent: 10, uid: 'client' })));
+  test('sept pointures du même modèle', () => oui(buy(guest(), ['40', '41', '42', '43', '44', '45', '46'].map((s) => [A.id, s, 1]))));
+  test('huit lignes, trois modèles, client connecté', () => oui(buy(as('client'), [...['40', '41', '42'].map((s) => [A.id, s, 1]), ...['40', '41', '42'].map((s) => [B.id, s, 2]), ['p1', '40', 1], ['p1', '41', 1]], { promo: 'BIENTOT', percent: 15, uid: 'client' })));
+  test('huit paires différentes, administrateur', () => oui(buy(as('chef'), Array.from({ length: 8 }, (_, i) => ['p' + i, '41', 1]), { uid: 'chef' })));
   test('commande d\'un administrateur', () => oui(buy(as('chef'), [[A.id, '42', 1]], { uid: 'chef' })));
   test('tout le stock d\'une pointure', () => oui(buy(guest(), [[A.id, '42', 5]])));
 });
@@ -97,6 +100,10 @@ describe('triches refusées', () => {
   cheat('code expiré', one, null, { promo: 'FINI', percent: 50 });
   cheat('code inexistant', one, null, { promo: 'RIEN', percent: 0 });
   cheat('remise plus forte que le code', one, null, { promo: 'DIX', percent: 90 });
+  cheat('ligne en double pour ne retirer qu\'une paire', [[A.id, '42', 1], [A.id, '42', 1]], (d) => { d.stock[A.id]['42'] = 4; });
+  cheat('nom modifié', one, (d) => { d.order.lines[0].name = 'Autre'; });
+  cheat('une paire de la commande non vérifiée', [[A.id, '42', 1], [B.id, '42', 1]], (d) => { delete d.stock[B.id]; });
+  cheat('prix baissé sur la dernière de trois', [[A.id, '42', 1], [A.id, '43', 1], [B.id, '42', 1]], (d) => { d.order.lines[2].unit = 1; d.order.subtotal = cents(A.price * 2 + 1); d.order.total = d.order.subtotal; d.seen.total = d.order.total; });
   cheat('stock non retiré', one, (d) => { d.stock[A.id]['42'] = 5; });
   cheat('stock trop retiré', one, (d) => { d.stock[A.id]['42'] = 0; });
   cheat('autre pointure vidée au passage', one, (d) => { d.stock[A.id]['43'] = 0; });
