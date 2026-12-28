@@ -40,7 +40,7 @@ function Gallery({ p }) {
 }
 
 export default function Product({ id }) {
-  const { ready, error, byId, products } = useCatalog();
+  const { ready, fresh, error, byId, products } = useCatalog();
   const { add, setLayer } = useStore();
   const found = byId(id);
   const p = found && found.active !== false ? found : null;
@@ -50,7 +50,7 @@ export default function Product({ id }) {
   const sizesRef = useRef(null);
   const buyRef = useRef(null);
   const [bar, setBar] = useState(false); // barre d'achat collée en bas sur téléphone
-  useTitle(p ? p.name : ready ? 'Page introuvable' : 'Chargement', p ? `${p.name} à ${fmt(p.price)}. ${p.desc}` : undefined);
+  useTitle(p ? p.name : fresh ? 'Page introuvable' : 'Chargement', p ? `${p.name} à ${fmt(p.price)}. ${p.desc}` : undefined);
 
   useEffect(() => {
     if (!buyRef.current || !('IntersectionObserver' in window)) return undefined;
@@ -65,14 +65,14 @@ export default function Product({ id }) {
     const s = document.createElement('script');
     s.type = 'application/ld+json';
     const abs = (n) => new URL(isUrl(n) ? n : `${import.meta.env.BASE_URL}img/${n}.webp`, window.location.origin).href;
-    s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.desc, color: p.color || undefined, sku: p.id, image: p.images.filter((i) => !i.startsWith('data:')).map(abs),
+    s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.desc, color: p.color || undefined, sku: p.id, image: p.images.filter((i) => !/^(data|fs):/.test(i)).map(abs),
       offers: { '@type': 'Offer', price: p.price.toFixed(2), priceCurrency: 'EUR', availability: `https://schema.org/${soldOut(p) ? 'OutOfStock' : 'InStock'}`, url: window.location.origin + window.location.pathname, seller: { '@type': 'Organization', name: SHOP.name } } }).replace(/</g, '\\u003c');
     document.head.append(s);
     return () => s.remove();
   }, [p]);
 
   if (error && !ready) return <div className="container"><LoadError /></div>;
-  if (!ready) return <div className="container pdp" aria-busy="true"><div className="pdp__media skel"><div className="pdp__stage" /></div><div /></div>;
+  if (!ready || (!p && !fresh && !error)) return <div className="container pdp" aria-busy="true"><div className="pdp__media skel"><div className="pdp__stage" /></div><div /></div>;
   if (!p) return <NotFound text="Cette paire n'existe pas ou n'est plus en vente." />;
 
   const sizes = sizesOf(p);

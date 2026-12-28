@@ -3,7 +3,7 @@
 import { SHOP } from '../config.js';
 import { url } from '../router.jsx';
 
-export const HAS_PAYPAL = !!SHOP.paypalEmail;
+export const hasPaypal = () => !!SHOP.paypalEmail;
 export function paypalLink(order) {
   const back = window.location.origin + url('/confirmation');
   return 'https://www.paypal.com/cgi-bin/webscr?' + new URLSearchParams({

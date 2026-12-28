@@ -1,0 +1,184 @@
+rules_version = '2';
+
+/* Règles de sécurité d'Exclusivityshoes. À recopier dans la console Firebase : Firestore, onglet Règles.
+   Le site est public : ce sont ces règles, et pas le code du site, qui protègent les données.
+
+   - n'importe qui : lit le catalogue et les réglages, passe commande, écrit un message, s'inscrit à la lettre
+   - client connecté : lit ses commandes, modifie son profil
+   - employé : commandes, produits, messages et clients
+   - administrateur : tout */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ---------- Qui parle ? ---------- */
+    function signedIn() { return request.auth != null; }
+    function role() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', null); }
+    function isStaff() { return signedIn() && role() in ['admin', 'employe']; }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+
+    function text(v, max) { return v is string && v.size() <= max; }
+    function filled(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function near(a, b) { return math.abs(a - b) < 0.011; } // au centime près
+    function mail(v) { return v is string && v.size() <= 120 && v.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    /* ---------- Comptes ----------
+       Le tout premier compte créé depuis /admin devient administrateur (document meta/setup, créé une seule fois).
+       Ensuite, seul un administrateur donne un rôle. */
+    function firstAdmin(uid) {
+      return !exists(/databases/$(database)/documents/meta/setup)
+        && getAfter(/databases/$(database)/documents/meta/setup).data.uid == uid;
+    }
+    match /meta/setup {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isStaff());
+      allow list: if isStaff();
+      allow create: if (signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'createdAt', 'lastSignInAt'])
+        && filled(request.resource.data.name, 80)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time && request.resource.data.lastSignInAt == request.time
+        && (request.resource.data.role == null || (request.resource.data.role == 'admin' && firstAdmin(uid))))
+        || (isAdmin() && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'createdAt', 'lastSignInAt'])
+            && filled(request.resource.data.name, 80) && mail(request.resource.data.email) && request.resource.data.role in ['admin', 'employe']);
+      allow update: if (signedIn() && request.auth.uid == uid
+            && changed().hasOnly(['name', 'tel', 'address', 'lastSignInAt'])
+            && filled(request.resource.data.name, 80)
+            && text(request.resource.data.get('tel', ''), 30)
+            && (request.resource.data.get('address', null) == null || (request.resource.data.address is map && request.resource.data.address.size() <= 10)))
+        || (signedIn() && request.auth.uid == uid && changed().hasOnly(['role']) && request.resource.data.role == 'admin' && firstAdmin(uid))
+        || (isAdmin() && request.auth.uid != uid && changed().hasOnly(['name', 'role'])
+            && filled(request.resource.data.name, 80) && request.resource.data.role in ['admin', 'employe', null])
+        || (isAdmin() && request.auth.uid == uid && changed().hasOnly(['name']) && filled(request.resource.data.name, 80));
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    /* ---------- Catalogue ---------- */
+    // Achat : seul le stock des pointures commandées baisse, exactement de la quantité inscrite dans une commande créée au même instant.
+    function took(lines, i, id) { // la ligne i de la commande, si elle concerne cette paire, a bien été retirée du stock
+      return i >= lines.size() || lines[i].id != id || (
+        request.resource.data.stock[lines[i].size] == resource.data.stock[lines[i].size] - lines[i].qty
+        && request.resource.data.stock[lines[i].size] >= 0);
+    }
+    function sizeAt(lines, i, id) { return i < lines.size() && lines[i].id == id ? [lines[i].size] : []; }
+    function bought(id) {
+      let order = getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data;
+      let l = order.lines;
+      return order.createdAt == request.time
+        && request.resource.data.stock.diff(resource.data.stock).affectedKeys().hasOnly(
+          sizeAt(l, 0, id).concat(sizeAt(l, 1, id)).concat(sizeAt(l, 2, id)).concat(sizeAt(l, 3, id))
+            .concat(sizeAt(l, 4, id)).concat(sizeAt(l, 5, id)).concat(sizeAt(l, 6, id)).concat(sizeAt(l, 7, id)))
+        && took(l, 0, id) && took(l, 1, id) && took(l, 2, id) && took(l, 3, id)
+        && took(l, 4, id) && took(l, 5, id) && took(l, 6, id) && took(l, 7, id);
+    }
+    match /products/{id} {
+      allow read: if true;
+      allow update: if (changed().hasOnly(['stock', 'lastOrder']) && changed().hasAll(['stock', 'lastOrder']) && bought(id)) || isStaff();
+      allow create, delete: if isStaff();
+    }
+    // Photos ajoutées depuis l'admin (réduites à l'envoi, 1 Mo au plus par document)
+    match /photos/{id} {
+      allow get: if true;
+      allow create, delete: if isStaff();
+    }
+    match /settings/{id} {
+      allow get: if true;
+      allow write: if isAdmin();
+    }
+    match /promos/{code} {
+      allow get: if true; // il faut connaître le code ; la liste reste privée
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    /* ---------- Commandes ----------
+       Tout est recalculé ici : prix du catalogue, remise, livraison, total. Un montant modifié dans le navigateur est refusé. */
+    function lineOk(lines, i, order) {
+      return i >= lines.size() || (
+        lines[i].keys().hasOnly(['id', 'name', 'img', 'size', 'qty', 'unit'])
+        && lines[i].qty is int && lines[i].qty >= 1 && lines[i].qty <= 10
+        && text(lines[i].img, 300)
+        && sold(getAfter(/databases/$(database)/documents/products/$(lines[i].id)).data, lines[i], order));
+    }
+    function sold(p, line, order) {
+      return p.lastOrder == order && p.get('active', true) != false && p.price == line.unit && p.name == line.name;
+    }
+    function amount(lines, i) { return i < lines.size() ? lines[i].unit * lines[i].qty : 0; }
+    function rebate(code) {
+      return code == null ? 0 : promoPercent(get(/databases/$(database)/documents/promos/$(code)).data);
+    }
+    function promoPercent(p) { return p.active == true && (p.get('until', null) == null || p.until > request.time) ? p.percent : -1; } // -1 : code désactivé ou expiré, la commande est refusée
+    function shippingOk(o, after) {
+      let s = get(/databases/$(database)/documents/settings/shop).data;
+      let m = s.shipping[o.shipping.method];
+      return m.get('active', true) != false && near(o.shipping.price, m.get('freeOver', false) == true && after >= s.freeShip ? 0 : m.price);
+    }
+    function moneyOk(o) {
+      let l = o.lines;
+      let pct = rebate(o.promo);
+      let sub = amount(l, 0) + amount(l, 1) + amount(l, 2) + amount(l, 3) + amount(l, 4) + amount(l, 5) + amount(l, 6) + amount(l, 7);
+      return pct >= 0 && near(o.subtotal, sub) && near(o.discount, o.subtotal * pct / 100.0)
+        && shippingOk(o, o.subtotal - o.discount)
+        && near(o.total, o.subtotal - o.discount + o.shipping.price);
+    }
+    function personOk(c, a) {
+      return c.keys().hasOnly(['prenom', 'nom', 'email', 'tel'])
+        && filled(c.prenom, 60) && filled(c.nom, 60) && mail(c.email) && filled(c.tel, 30)
+        && a.keys().hasOnly(['pays', 'paysCode', 'region', 'adresse', 'complement', 'cp', 'ville'])
+        && filled(a.pays, 80) && text(a.paysCode, 2) && text(a.region, 80) && filled(a.adresse, 160)
+        && text(a.complement, 160) && text(a.cp, 16) && filled(a.ville, 80);
+    }
+    match /orders/{num} {
+      allow get, list: if (signedIn() && resource.data.uid == request.auth.uid) || isStaff();
+      allow create: if num.matches('^EXS-[0-9A-F]{8}$')
+        && request.resource.data.keys().hasOnly(['uid', 'track', 'status', 'paid', 'createdAt', 'customer', 'address', 'shipping', 'payment', 'promo', 'note', 'lines', 'subtotal', 'discount', 'total'])
+        && request.resource.data.status == 'nouvelle' && request.resource.data.paid == false
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.uid == null || (signedIn() && request.resource.data.uid == request.auth.uid))
+        && filled(request.resource.data.track, 64)
+        && request.resource.data.payment in ['paypal', 'attente']
+        && text(request.resource.data.note, 500)
+        && request.resource.data.shipping.keys().hasOnly(['method', 'label', 'delay', 'price'])
+        && text(request.resource.data.shipping.label, 80) && text(request.resource.data.shipping.delay, 120)
+        && personOk(request.resource.data.customer, request.resource.data.address)
+        && request.resource.data.lines.size() >= 1 && request.resource.data.lines.size() <= 8
+        && lineOk(request.resource.data.lines, 0, num) && lineOk(request.resource.data.lines, 1, num)
+        && lineOk(request.resource.data.lines, 2, num) && lineOk(request.resource.data.lines, 3, num)
+        && lineOk(request.resource.data.lines, 4, num) && lineOk(request.resource.data.lines, 5, num)
+        && lineOk(request.resource.data.lines, 6, num) && lineOk(request.resource.data.lines, 7, num)
+        && moneyOk(request.resource.data);
+      allow update: if isStaff() && changed().hasOnly(['status', 'paid', 'updatedAt', 'carrier', 'tracking', 'memo']);
+      allow delete: if isAdmin();
+    }
+    // Suivi public : adresse introuvable sans le numéro de commande ET l'e-mail (empreinte des deux). Aucune donnée personnelle.
+    match /tracking/{key} {
+      allow get: if true;
+      allow create: if (request.resource.data.keys().hasOnly(['num', 'status', 'createdAt', 'total', 'items', 'delivery'])
+        && request.resource.data.status == 'nouvelle' && request.resource.data.createdAt == request.time
+        && followed(getAfter(/databases/$(database)/documents/orders/$(request.resource.data.num)).data, key)) || isStaff();
+      allow update, delete: if isStaff();
+    }
+    function followed(o, key) { return o.createdAt == request.time && o.track == key && o.total == request.resource.data.total; }
+
+    /* ---------- Messages et lettre d'information ---------- */
+    match /messages/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'order', 'text', 'createdAt', 'read'])
+        && filled(request.resource.data.name, 80) && mail(request.resource.data.email)
+        && text(request.resource.data.order, 20) && filled(request.resource.data.text, 3000)
+        && request.resource.data.createdAt == request.time && request.resource.data.read == false;
+      allow read: if isStaff();
+      allow update: if isStaff() && changed().hasOnly(['read']);
+      allow delete: if isStaff();
+    }
+    match /news/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['email', 'createdAt'])
+        && mail(request.resource.data.email) && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+    }
+  }
+}

@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { fmt, ORDER_STATUS, PAYMENTS, plural, SHIPPING } from './data.js';
-import { backend, DEMO } from './lib/backend.js';
-import { HAS_PAYPAL, paypalLink } from './lib/paypal.js';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { fmt, ORDER_STATUS, PAYMENTS, plural, SHIPPING, SHOP } from './data.js';
+import { accountHint, backend } from './lib/backend.js';
+import { hasPaypal, paypalLink } from './lib/paypal.js';
 import { lineKey } from './lib/shop.js';
 import { go, Link } from './router.jsx';
-import { useCatalog, useStore } from './store.jsx';
+import { useAccount, useCatalog, useStore } from './store.jsx';
 import { useTitle } from './title.js';
-import { CardSkeletons, CartLine, DemoNote, EmptyCart, Icon, ProductCard, PromoBox, ShipBar, Summary } from './ui.jsx';
+import { CardSkeletons, CartLine, EmptyCart, Icon, ProductCard, PromoBox, ShipBar, Summary } from './ui.jsx';
+import { AddressFields, checkAddress, countryName, EMPTY_ADDRESS, Field, FIELDS, NameFields, phoneOf, PhoneField, regionName, useGeo } from './Address.jsx';
 import Combobox from './Combobox.jsx';
 
 const SlideCommit = lazy(() => import('./SlideCommit.jsx'));
@@ -61,35 +62,6 @@ export function Cart() {
 }
 
 /* ================= Commande ================= */
-function Field({ id, label, full, error, ...rest }) {
-  return (
-    <div className={full ? 'full' : ''}>
-      <label className="label" htmlFor={id}>{label}</label>
-      <input className="input" id={id} name={id} aria-invalid={!!error} aria-describedby={error ? id + '-err' : undefined} {...rest} />
-      {error && <p className="field-error" id={id + '-err'}>{error}</p>}
-    </div>
-  );
-}
-// Nom de la subdivision selon le pays (département en France, wilaya en Algérie…)
-const REGION_LABEL = {
-  FR: 'Département', DZ: 'Wilaya', MA: 'Province ou préfecture', TN: 'Gouvernorat', EG: 'Gouvernorat',
-  BE: 'Province', ES: 'Province', IT: 'Province', NL: 'Province', CA: 'Province', CH: 'Canton', DE: 'Land',
-  US: 'État', BR: 'État', MX: 'État', AU: 'État ou territoire', IN: 'État ou territoire', PT: 'District'
-};
-const SHOW_CODE = ['US', 'CA', 'AU', 'BR', 'MX', 'IT', 'CH']; // codes courts utiles à afficher (ex. CA, TX)
-const NUMERIC_CP = ['FR', 'BE', 'CH', 'LU', 'DE', 'ES', 'IT', 'DZ', 'MA', 'TN', 'US', 'MC'];
-const FALLBACK_COUNTRIES = [{ value: 'FR', label: 'France' }];
-
-// Liste des pays et des subdivisions, chargée seulement sur la page de commande
-function useGeo() {
-  const [geo, setGeo] = useState(null);
-  useEffect(() => {
-    let on = true;
-    import('./geo.json').then((m) => { if (on) setGeo(m.default); }).catch(() => {});
-    return () => { on = false; };
-  }, []);
-  return geo;
-}
 // Largeur réelle d'un bloc, pour que le bouton à glisser occupe toute la colonne
 function useWidth(fallback = 320) {
   const [el, ref] = useState(null); // réf. sous forme d'état : le bloc n'existe qu'une fois le catalogue chargé
@@ -103,132 +75,116 @@ function useWidth(fallback = 320) {
   return [ref, w];
 }
 
-const REQUIRED = {
-  email: 'Indiquez votre adresse e-mail.', tel: 'Indiquez un numéro pour le livreur.', prenom: 'Indiquez votre prénom.', nom: 'Indiquez votre nom.',
-  pays: 'Choisissez un pays dans la liste.', region: 'Choisissez dans la liste.', adresse: 'Indiquez le numéro et la rue.', cp: 'Indiquez le code postal.', ville: 'Indiquez la ville.'
-};
-function check(v, country, needRegion) {
-  const errs = {};
-  for (const [k, msg] of Object.entries(REQUIRED)) if (!v[k] && (k !== 'region' || needRegion)) errs[k] = msg;
-  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) errs.email = 'Vérifiez l\'adresse : elle doit ressembler à nom@exemple.fr.';
-  if (v.tel && v.tel.replace(/\D/g, '').length < 8) errs.tel = 'Ce numéro semble trop court.';
-  if (v.cp && country === 'FR' && !/^\d{5}$/.test(v.cp.replace(/\s/g, ''))) errs.cp = 'Un code postal français a 5 chiffres.';
-  return errs;
-}
+/* Ce qui est tapé reste dans l'onglet : recharger la page ou revenir du panier n'efface rien */
+const DRAFT = 'exs_form';
+const readDraft = () => { try { return JSON.parse(sessionStorage.getItem(DRAFT)); } catch { return null; } };
 
 export function Checkout() {
   useTitle('Commande');
   const { cart, totals, promo, ship, setShip, placeOrder, notify } = useStore();
   const { ready, byId } = useCatalog();
+  const account = useAccount();
   const saved = useRef(null);
   const [placed, setPlaced] = useState(false); // commande enregistrée : on garde la page le temps de l'animation
   const [slideError, setSlideError] = useState('Vérifiez vos informations');
+  const [v, setV] = useState(() => ({ ...EMPTY_ADDRESS, email: '', note: '', ...readDraft() }));
   const [errs, setErrs] = useState({});
-  const [country, setCountry] = useState('FR');
-  const [region, setRegion] = useState('');
+  const [keep, setKeep] = useState(true); // garder l'adresse dans le compte
   const geo = useGeo();
-  const countryOptions = useMemo(() => (geo ? geo.countries.map(([value, label]) => ({ value, label })) : FALLBACK_COUNTRIES), [geo]);
-  const regionOptions = useMemo(() => (geo?.regions[country] || []).map(([code, label]) => ({ value: code, label, hint: /^\d/.test(code) || SHOW_CODE.includes(country) ? code : undefined })), [geo, country]);
-  const formRef = useRef(null);
   const [slotRef, slotWidth] = useWidth();
   const kept = useRef(null); // lignes et totaux figés pendant l'enregistrement : le panier se vide avant la fin de l'animation
   if (cart.length) kept.current = cart;
 
+  const set = useCallback((patch) => {
+    setV((x) => ({ ...x, ...patch }));
+    setErrs((e) => (Object.keys(patch).some((k) => e[k]) ? Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))) : e)); // l'erreur disparaît dès que le champ change
+  }, []);
+  useEffect(() => { try { sessionStorage.setItem(DRAFT, JSON.stringify(v)); } catch { /* stockage indisponible */ } }, [v]);
+  // Client connecté : son adresse est déjà remplie. Sinon, on prépare l'enregistrement pendant qu'il remplit le formulaire.
+  useEffect(() => {
+    if (!accountHint()) { const t = setTimeout(backend.preload, 1500); return () => clearTimeout(t); }
+    let on = true;
+    backend.getSession().then((s) => {
+      if (!on || !s) return;
+      const [first, ...last] = s.name.split(' ');
+      setV((x) => (x.adresse || x.nom ? { ...x, email: x.email || s.user.email } : { ...x, prenom: first || '', nom: last.join(' '), ...s.address, email: x.email || s.user.email }));
+    }).catch(() => {});
+    return () => { on = false; };
+  }, []);
+
   if (!cart.length && !placed) return <div className="container"><EmptyCart heading="h1" /></div>;
   if (!ready) return <div className="container" style={{ minHeight: '60vh' }} aria-busy="true" />;
 
-  const values = () => {
-    const f = new FormData(formRef.current);
-    return Object.fromEntries(['email', 'tel', 'prenom', 'nom', 'pays', 'region', 'adresse', 'complement', 'cp', 'ville'].map((k) => [k, String(f.get(k) || '').trim()]));
-  };
+  const paypal = hasPaypal();
   const validate = () => {
-    const e = check(values(), country, regionOptions.length > 0);
+    const e = checkAddress(v, geo);
     setErrs(e);
-    const first = Object.keys(REQUIRED).find((k) => e[k]);
+    const first = FIELDS.find((k) => e[k]);
     if (first) { const el = document.getElementById(first); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.focus({ preventScroll: true }); }
     return !first;
   };
-  // L'erreur disparaît dès que le champ est corrigé
-  const onInput = (e) => { const k = e.target.name || e.target.id; if (errs[k]) setErrs(({ [k]: _, ...rest }) => rest); };
-
   // Appelé quand le bouton arrive au bout. Une promesse rejetée fait revenir le bouton avec le message d'erreur.
   const confirm = () => {
     if (!validate()) { setSlideError('Vérifiez vos informations'); return Promise.reject(new Error('Formulaire incomplet')); }
-    const v = values(); const m = SHIPPING[ship];
+    const t = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x).trim()]));
     setPlaced(true);
     return placeOrder({
-      customer: { prenom: v.prenom, nom: v.nom, email: v.email, tel: v.tel },
-      address: { adresse: v.adresse, complement: v.complement, cp: v.cp, ville: v.ville, region: v.region, pays: v.pays },
-      shipping: { method: ship, label: m.label, delay: m.delay, price: totals.shipping },
-      payment: HAS_PAYPAL ? 'paypal' : 'attente', promo,
-      lines: cart.map((l) => { const p = byId(l.id); return { id: l.id, name: p.name, img: p.images[0], size: l.size, qty: l.qty, unit: p.price }; }),
-      subtotal: totals.sub, discount: totals.discount, total: totals.total
-    }).then((o) => { saved.current = o; }, (err) => {
+      customer: { prenom: t.prenom, nom: t.nom, email: t.email, tel: phoneOf(t, geo) },
+      address: { adresse: t.adresse, complement: t.complement, cp: t.cp, ville: t.ville, region: regionName(geo, t.paysCode, t.region), pays: countryName(geo, t.paysCode), paysCode: t.paysCode },
+      shipping: { method: ship }, payment: paypal ? 'paypal' : 'attente', promo, note: t.note,
+      lines: cart.map((l) => { const p = byId(l.id); return { id: l.id, name: p.name, img: p.images[0] || '', size: l.size, qty: l.qty, unit: p.price }; }),
+      total: totals.total
+    }).then((o) => {
+      saved.current = o;
+      try { sessionStorage.removeItem(DRAFT); } catch { /* stockage indisponible */ }
+      if (account && keep) backend.saveProfile({ tel: o.customer.tel, address: Object.fromEntries(Object.keys(EMPTY_ADDRESS).map((k) => [k, t[k]])) }).catch(() => {});
+    }, (err) => {
       setPlaced(false); setSlideError('Commande refusée');
       notify(err.message || 'La commande n\'a pas pu être enregistrée. Réessayez dans un instant.');
       throw err;
     });
   };
-  const done = () => setTimeout(() => { if (HAS_PAYPAL && saved.current) window.location.href = paypalLink(saved.current); else go('/confirmation', { replace: true }); }, 700);
+  const done = () => setTimeout(() => { if (paypal && saved.current) window.location.href = paypalLink(saved.current); else go('/confirmation', { replace: true }); }, 700);
   // Entrée dans un champ : on ne commande pas, on indique le bouton à glisser
   const submit = (e) => { e.preventDefault(); if (validate()) notify('Tout est bon : glissez le bouton pour valider.'); };
 
   const o = placed && saved.current;
+  const modes = Object.entries(SHIPPING).map(([k, m]) => ({ value: k, label: m.label, sub: m.delay, hint: totals.priceOf(k) ? fmt(totals.priceOf(k)) : 'Gratuit' }));
   return (
     <div className="container">
       <nav className="crumbs" aria-label="Étapes">
         <Link to="/panier">Panier</Link><Icon name="chevron" size={14} /><span aria-current="step">Commande</span><Icon name="chevron" size={14} /><span>Confirmation</span>
       </nav>
       <div className="page-head"><h1>Finaliser la commande</h1></div>
-      <DemoNote>Boutique en démonstration : votre commande reste dans ce navigateur, elle n'est ni transmise ni facturée.</DemoNote>
-      <form className="cols" onSubmit={submit} onInput={onInput} ref={formRef} noValidate>
+      <form className="cols" onSubmit={submit} noValidate>
         <div>
           <fieldset className="co-step"><legend>Vos coordonnées</legend>
             <div className="form-grid">
-              <Field id="email" label="Adresse e-mail" type="email" autoComplete="email" error={errs.email} />
-              <Field id="tel" label="Téléphone" type="tel" autoComplete="tel" error={errs.tel} />
-              <Field id="prenom" label="Prénom" autoComplete="given-name" error={errs.prenom} />
-              <Field id="nom" label="Nom" autoComplete="family-name" error={errs.nom} />
+              <p className="full co-who">{account ? <>Connecté avec {account.email}</> : <>Déjà un compte ? <Link className="inline" to="/compte?retour=commande">Connectez-vous</Link> pour retrouver votre adresse. Sinon, continuez sans compte.</>}</p>
+              <Field id="email" label="Adresse e-mail" full type="email" autoComplete="email" maxLength={120} value={v.email} onChange={(x) => set({ email: x })} error={errs.email} />
+              <NameFields v={v} set={set} errs={errs} />
+              <PhoneField v={v} set={set} errs={errs} geo={geo} />
             </div>
           </fieldset>
           <fieldset className="co-step"><legend>Adresse de livraison</legend>
             <div className="form-grid">
-              <div className={regionOptions.length ? '' : 'full'}>
-                <Combobox id="pays" name="pays" label="Pays" invalid={!!errs.pays} options={countryOptions} value={country} placeholder="Rechercher un pays"
-                  onChange={(v) => { setCountry(v); setRegion(''); setErrs(({ pays, region: _, cp, ...rest }) => rest); }} />
-                {errs.pays && <p className="field-error">{errs.pays}</p>}
+              <AddressFields v={v} set={set} errs={errs} geo={geo} />
+              {account && <label className="full co-keep"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />Garder cette adresse dans mon compte</label>}
+            </div>
+          </fieldset>
+          <fieldset className="co-step"><legend>Livraison et paiement</legend>
+            <div className="form-grid">
+              <div className="full">
+                <Combobox id="ship" label="Mode de livraison" options={modes} value={ship} onChange={setShip} search={false} />
+                <p className="hint co-ship">{SHIPPING[ship].delay}, <strong>{totals.shipping ? fmt(totals.shipping) : 'gratuit'}</strong>{ship === 'relais' && '. Nous choisissons le point relais le plus proche de votre adresse.'}</p>
               </div>
-              {regionOptions.length > 0 && (
-                <div>
-                  <Combobox key={country} id="region" name="region" label={REGION_LABEL[country] || 'Région'} invalid={!!errs.region} options={regionOptions} value={region} placeholder="Nom ou numéro"
-                    onChange={(v) => { setRegion(v); setErrs(({ region: _, ...rest }) => rest); }} />
-                  {errs.region && <p className="field-error">{errs.region}</p>}
-                </div>
-              )}
-              <Field id="adresse" label="Numéro et rue" full autoComplete="address-line1" error={errs.adresse} />
-              <Field id="complement" label="Bâtiment, étage, interphone (facultatif)" full autoComplete="address-line2" />
-              <Field id="cp" label="Code postal" autoComplete="postal-code" inputMode={NUMERIC_CP.includes(country) ? 'numeric' : 'text'} error={errs.cp} />
-              <Field id="ville" label="Ville" autoComplete="address-level2" error={errs.ville} />
-            </div>
-          </fieldset>
-          <fieldset className="co-step"><legend>Mode de livraison</legend>
-            <div className="opts">
-              {Object.entries(SHIPPING).map(([k, m]) => (
-                <label className="opt" key={k}>
-                  <input type="radio" name="ship" value={k} checked={ship === k} onChange={() => setShip(k)} />
-                  <span className="opt__txt"><strong>{m.label}</strong><span>{m.delay}</span></span>
-                  <span className="opt__price">{totals.priceOf(k) ? fmt(totals.priceOf(k)) : 'Gratuit'}</span>
-                </label>
-              ))}
-            </div>
-            {ship === 'relais' && <p className="hint">Nous choisissons le point relais le plus proche de votre adresse.</p>}
-          </fieldset>
-          <fieldset className="co-step"><legend>Paiement</legend>
-            <div className="opt is-only">
-              <Icon name="wallet" size={22} />
-              <span className="opt__txt">{HAS_PAYPAL
-                ? <><strong>PayPal ou carte bancaire</strong><span>Après validation, vous réglez sur la page sécurisée de PayPal.</span></>
-                : <><strong>Règlement après confirmation</strong><span>Nous vous contactons pour confirmer la commande et vous indiquer comment régler.</span></>}</span>
+              <Field id="note" as="textarea" rows={2} label="Un mot pour la boutique (facultatif)" full maxLength={500} value={v.note} onChange={(x) => set({ note: x })} />
+              <div className="full opt is-only">
+                <Icon name="wallet" size={22} />
+                <span className="opt__txt">{paypal
+                  ? <><strong>PayPal ou carte bancaire</strong><span>Après validation, vous réglez sur la page sécurisée de PayPal.</span></>
+                  : <><strong>Règlement après confirmation</strong><span>{SHOP.payText}</span></>}</span>
+              </div>
             </div>
           </fieldset>
         </div>
@@ -239,7 +195,7 @@ export function Checkout() {
           {!placed && <PromoBox />}
           {o ? <div className="sum-row sum-row--total"><span>Total TTC</span><strong>{fmt(o.total)}</strong></div> : <Summary withShipping />}
           <div className="co-slide" ref={slotRef}>
-            <Suspense fallback={<div className="co-slide__wait" />}><SlideCommit label={`Glisser pour ${HAS_PAYPAL ? 'payer' : 'commander'} · ${fmt(o ? o.total : totals.total)}`} doneLabel={HAS_PAYPAL ? 'Direction PayPal' : 'Commande enregistrée'} errorLabel={slideError}
+            <Suspense fallback={<div className="co-slide__wait" />}><SlideCommit label={`Glisser pour ${paypal ? 'payer' : 'commander'} · ${fmt(o ? o.total : totals.total)}`} doneLabel={paypal ? 'Direction PayPal' : 'Commande enregistrée'} errorLabel={slideError}
               onConfirm={confirm} onDone={done} trackColor="#0b0e14" handleColor="#ffffff" successColor="#1f9d61" dangerColor="#e5484d" width={slotWidth} height={58} radius={29} holdMs={0} /></Suspense>
           </div>
           <p className="legal">Cette commande implique une obligation de paiement. En la validant, vous acceptez les <Link to="/cgv" className="inline">conditions générales de vente</Link>.</p>
@@ -252,6 +208,7 @@ export function Checkout() {
 /* ================= Confirmation ================= */
 export function Confirmation({ params }) {
   const { order: o } = useStore();
+  const account = useAccount();
   const paid = params.paypal === 'ok';
   const unpaid = o?.payment === 'paypal' && !paid;
   useTitle(!o ? 'Commande' : unpaid ? 'Paiement à finaliser' : 'Commande enregistrée');
@@ -276,7 +233,7 @@ export function Confirmation({ params }) {
             <h1>Merci {o.customer.prenom}, c'est commandé.</h1>
             <p>Commande <strong>{o.num}</strong>. {o.payment === 'paypal'
               ? 'Dès réception de votre paiement PayPal, nous préparons votre colis.'
-              : DEMO ? 'Ceci est une démonstration : aucune commande réelle n\'a été transmise.' : 'Nous vous contactons rapidement pour confirmer la commande et le règlement.'}</p>
+              : SHOP.payText}</p>
           </>
         )}
         <div className="panel">
@@ -295,7 +252,7 @@ export function Confirmation({ params }) {
             </address>
           </div>
         </div>
-        <p className="hint">Notez le numéro {o.num} : avec votre adresse e-mail, il permet de <Link className="inline" to="/suivi">suivre la commande</Link>.</p>
+        <p className="hint">Notez le numéro {o.num} : avec votre adresse e-mail, il permet de <Link className="inline" to="/suivi">suivre la commande</Link>.{account && <> Elle est aussi dans <Link className="inline" to="/compte">votre compte</Link>.</>}</p>
         <Link className="btn btn--ghost" to="/boutique">Retour à la boutique</Link>
       </div>
     </div>
@@ -305,7 +262,16 @@ export function Confirmation({ params }) {
 /* ================= Suivi de commande ================= */
 const STEPS = ['nouvelle', 'preparation', 'expediee', 'livree'];
 const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-export function Track() {
+export function Steps({ status }) {
+  const at = STEPS.indexOf(status);
+  return <ol className="steps">{STEPS.map((s, k) => <li key={s} className={k < at ? 'is-done' : k === at ? 'is-on' : ''} aria-current={k === at ? 'step' : undefined}><i>{k <= at && <Icon name="check" size={14} />}</i>{ORDER_STATUS[s]}</li>)}</ol>;
+}
+// Numéro de colis, une fois saisi par la boutique
+export function Parcel({ o }) {
+  if (!o.tracking) return null;
+  return <p className="parcel"><Icon name="truck" size={18} /><span>{o.carrier ? `Colis ${o.carrier} : ` : 'Numéro de colis : '}<strong>{o.tracking}</strong></span></p>;
+}
+export function Track({ params = {} }) {
   useTitle('Suivre ma commande', 'Suivez votre commande Exclusivityshoes avec son numéro et votre adresse e-mail.');
   const { order } = useStore();
   const [res, setRes] = useState(null);
@@ -320,12 +286,11 @@ export function Track() {
     catch { setErr('Recherche impossible pour le moment. Réessayez dans un instant.'); }
     setBusy(false);
   };
-  const at = res ? STEPS.indexOf(res.status) : -1;
   return (
     <div className="container narrow">
       <div className="page-head"><h1>Suivre ma commande</h1><p>Le numéro figure sur votre page de confirmation.</p></div>
       <form className="panel track" onSubmit={submit} noValidate>
-        <div><label className="label" htmlFor="num">Numéro de commande</label><input className="input" id="num" name="num" autoCapitalize="characters" autoComplete="off" defaultValue={order?.num || ''} /></div>
+        <div><label className="label" htmlFor="num">Numéro de commande</label><input className="input" id="num" name="num" autoCapitalize="characters" autoComplete="off" defaultValue={params.num || order?.num || ''} /></div>
         <div><label className="label" htmlFor="mail">Adresse e-mail</label><input className="input" id="mail" name="mail" type="email" autoComplete="email" defaultValue={order?.customer.email || ''} /></div>
         <button className="btn btn--primary" disabled={busy}>{busy ? 'Recherche…' : 'Suivre'}</button>
         {err && <p className="field-error" role="alert">{err}</p>}
@@ -336,8 +301,9 @@ export function Track() {
             <h2>Commande {res.num}</h2>
             <p className="muted">Passée le {day.format(new Date(res.createdAt))}, {plural(res.items, 'paire', 'paires')}, {fmt(res.total)}. {res.delivery}.</p>
             {res.status === 'annulee' ? <p className="track__off">Cette commande a été annulée.</p> : (
-              <ol className="steps">{STEPS.map((s, k) => <li key={s} className={k < at ? 'is-done' : k === at ? 'is-on' : ''} aria-current={k === at ? 'step' : undefined}><i>{k <= at && <Icon name="check" size={14} />}</i>{ORDER_STATUS[s]}</li>)}</ol>
+              <Steps status={res.status} />
             )}
+            <Parcel o={res} />
           </div>
         )}
       </div>

@@ -6,21 +6,24 @@ const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 /**
  * Liste déroulante avec champ de recherche (pays, départements…).
- * options : [{ value, label, hint }] ; hint s'affiche à droite (ex. numéro de département).
+ * options : [{ value, label, hint, sub, short }] ; hint s'affiche à droite (ex. numéro de département),
+ * sub sous le libellé, short remplace le libellé une fois l'option choisie (ex. +33).
+ * search={false} : simple menu déroulant, sans saisie (pas de clavier sur téléphone).
  * La valeur envoyée avec le formulaire est le libellé choisi (champ caché `name`).
  */
-export default function Combobox({ id, name, label, options, value, onChange, placeholder = 'Rechercher…', required, disabled, invalid, autoComplete }) {
+export default function Combobox({ id, name, label, options, value, onChange, placeholder = 'Rechercher…', required, disabled, invalid, autoComplete, search = true, wide = false }) {
   const listId = useId();
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const selected = options.find((o) => o.value === value) || null;
-  const [query, setQuery] = useState(selected ? selected.label : '');
+  const shownAs = selected ? selected.short || selected.label : '';
+  const [query, setQuery] = useState(shownAs);
   const [typing, setTyping] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
   // La valeur change de l'extérieur (ex. nouveau pays) : on affiche son libellé
-  useEffect(() => { if (!typing) setQuery(selected ? selected.label : ''); }, [selected, typing]);
+  useEffect(() => { if (!typing) setQuery(shownAs); }, [shownAs, typing]);
 
   const shown = useMemo(() => {
     const q = norm(typing ? query : '');
@@ -49,7 +52,7 @@ export default function Combobox({ id, name, label, options, value, onChange, pl
     setActive(Math.max(0, typing ? 0 : options.findIndex((o) => o.value === value)));
   };
   const close = () => { setOpen(false); setTyping(false); };
-  const pick = (o) => { onChange(o.value); setQuery(o.label); close(); };
+  const pick = (o) => { onChange(o.value); setQuery(o.short || o.label); close(); };
 
   const onKeyDown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -57,10 +60,13 @@ export default function Combobox({ id, name, label, options, value, onChange, pl
       if (!open) { openList(); return; }
       const d = e.key === 'ArrowDown' ? 1 : -1;
       setActive((a) => Math.min(shown.length - 1, Math.max(0, a + d)));
+    } else if (e.key === ' ' && !search) {
+      e.preventDefault();
+      if (!open) openList(); else if (shown[active]) pick(shown[active]);
     } else if (e.key === 'Enter') {
       if (open && shown[active]) { e.preventDefault(); pick(shown[active]); }
     } else if (e.key === 'Escape') {
-      if (open) { e.preventDefault(); setQuery(selected ? selected.label : ''); close(); }
+      if (open) { e.preventDefault(); e.stopPropagation(); setQuery(shownAs); close(); }
     }
   };
 
@@ -70,12 +76,12 @@ export default function Combobox({ id, name, label, options, value, onChange, pl
       const exact = options.find((o) => norm(o.label) === norm(query));
       if (exact) pick(exact);
       else if (!query.trim()) { onChange(''); close(); }
-      else { setQuery(selected ? selected.label : ''); close(); }
+      else { setQuery(shownAs); close(); }
     } else close();
   };
 
   return (
-    <div className={'combo' + (open ? ' is-open' : '')}>
+    <div className={'combo' + (open ? ' is-open' : '') + (search ? '' : ' combo--plain') + (wide ? ' combo--wide' : '')}>
       <label className="label" htmlFor={id}>{label}</label>
       <div className="combo__field">
         <input
@@ -89,13 +95,14 @@ export default function Combobox({ id, name, label, options, value, onChange, pl
           aria-autocomplete="list"
           aria-invalid={invalid || undefined}
           aria-activedescendant={open && shown[active] ? `${listId}-${active}` : undefined}
+          readOnly={!search}
           autoComplete={autoComplete || 'off'}
           placeholder={placeholder}
           required={required}
           disabled={disabled}
           value={query}
           onChange={(e) => { setQuery(e.target.value); setTyping(true); setOpen(true); setActive(0); }}
-          onFocus={(e) => { e.target.select(); openList(); }}
+          onFocus={(e) => { if (search) e.target.select(); openList(); }}
           onClick={() => { if (!open) openList(); }}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
@@ -113,7 +120,7 @@ export default function Combobox({ id, name, label, options, value, onChange, pl
               className={(k === active ? 'is-active' : '') + (o.value === value ? ' is-on' : '')}
               onMouseDown={(e) => { e.preventDefault(); pick(o); }}
               onMouseMove={() => k !== active && setActive(k)}>
-              <span>{o.label}</span>
+              <span>{o.label}{o.sub && <em>{o.sub}</em>}</span>
               {o.hint && <small>{o.hint}</small>}
             </li>
           )) : <li className="combo__empty" role="presentation">Aucun résultat</li>}

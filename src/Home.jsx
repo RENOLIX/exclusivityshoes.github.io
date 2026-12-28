@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BRANDS, CAT_THUMBS, CATS, CLOSEUPS, fmt, FREE_SHIP, plural, RETURN_DAYS, SLIDES } from './data.js';
+import { BRANDS, CAT_THUMBS, CATS, fmt, FREE_SHIP, HOME, plural, RETURN_DAYS } from './data.js';
 import { inCat, onSale } from './lib/shop.js';
 import { BASE, Link } from './router.jsx';
 import { useCatalog } from './store.jsx';
@@ -30,13 +30,19 @@ function useAway(ref) {
   return away;
 }
 
-const Cut = ({ name, eager, sizes = '(max-width: 640px) 96vw, 58vw' }) => (
-  <img src={`${BASE}img/${name}.webp`} srcSet={`${BASE}img/${name}-s.webp 620w, ${BASE}img/${name}.webp 1107w`} sizes={sizes}
-    alt="" width="1107" height="863" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} />
-);
+const LOCAL = '(max-width: 640px) 96vw, 58vw';
+// Photo détourée du site, photo détourée ajoutée dans l'admin (fs:…) ou, à défaut, photo de la fiche dans un cadre
+function Cut({ slide, p, eager }) {
+  if (!slide.cut || /^fs:/.test(slide.cut)) {
+    const name = slide.cut || p?.images[0];
+    return name ? <span className={slide.cut ? 'slide__cut' : 'slide__frame'}><Photo name={name} eager={eager} sizes={LOCAL} /></span> : null;
+  }
+  return <img src={`${BASE}img/${slide.cut}.webp`} srcSet={`${BASE}img/${slide.cut}-s.webp 620w, ${BASE}img/${slide.cut}.webp 1107w`} sizes={LOCAL}
+    alt="" width="1107" height="863" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} />;
+}
 
 /* ================= Carrousel ================= */
-function HeroSlider() {
+function HeroSlider({ slides }) {
   const { byId } = useCatalog();
   const calm = useMedia('(prefers-reduced-motion: reduce)');
   const [i, setI] = useState(0);
@@ -47,14 +53,14 @@ function HeroSlider() {
   const box = useRef(null);
   const away = useAway(box);
   const startX = useRef(null);
-  const n = SLIDES.length;
+  const n = slides.length;
 
   const goTo = (k) => { if (k !== i) { setFrom(i); setI(k); } };
   const next = () => goTo((i + 1) % n);
   const prev = () => goTo((i - 1 + n) % n);
   useEffect(() => { const t = setTimeout(() => setSeen((s) => [...new Set([...s, i, (i + 1) % n, (i - 1 + n) % n])]), 1200); return () => clearTimeout(t); }, [i, n]);
 
-  const s = SLIDES[i];
+  const s = slides[i];
   const p = byId(s.product);
   const live = p && p.active !== false ? p : null;
 
@@ -70,20 +76,20 @@ function HeroSlider() {
       }}
       onKeyDown={(e) => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); }}>
 
-      {SLIDES.map((x, k) => (
-        <div key={x.product} className={'slide' + (k === i ? ' is-active' : k === from ? ' is-prev' : '')} style={{ '--from': x.from, '--to': x.to, '--glow': x.glow }} aria-hidden="true">
+      {slides.map((x, k) => (
+        <div key={k} className={'slide' + (k === i ? ' is-active' : k === from ? ' is-prev' : '')} style={{ '--from': x.from, '--to': x.to, '--glow': x.glow }} aria-hidden="true">
           <div className={'slide__word' + (x.word.length > 7 ? ' slide__word--long' : '')}>{x.word}</div>
-          <div className="slide__shoe">{(seen.includes(k) || k === i) && <Cut name={x.cut} eager={k === 0} />}</div>
+          <div className="slide__shoe">{(seen.includes(k) || k === i) && <Cut slide={x} p={byId(x.product)} eager={k === 0} />}</div>
         </div>
       ))}
 
       <div className="container hero__content">
         <div className="hero__texts" aria-live={stopped ? 'polite' : 'off'}>
-          {SLIDES.map((x, k) => {
+          {slides.map((x, k) => {
             const q = byId(x.product);
             const T = k === 0 ? 'h1' : 'h2';
             return (
-              <div key={x.product} className={'hero__text' + (k === i ? ' is-on' : '')} aria-hidden={k !== i}>
+              <div key={k} className={'hero__text' + (k === i ? ' is-on' : '')} aria-hidden={k !== i}>
                 <span className="tag">{x.tag}</span>
                 <T>{x.title}</T>
                 <p>{x.text}</p>
@@ -103,8 +109,8 @@ function HeroSlider() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{stopped ? <path d="M7 4.5v15l12-7.5z" /> : <path d="M6 5h4v14H6zM14 5h4v14h-4z" />}</svg>
         </button>
         <div className="hero__bars">
-          {SLIDES.map((x, k) => (
-            <button type="button" key={x.product} className={'bar' + (k === i ? ' is-on' : k < i ? ' is-done' : '')} onClick={() => goTo(k)} aria-label={`Voir ${x.title}`} aria-current={k === i}>
+          {slides.map((x, k) => (
+            <button type="button" key={k} className={'bar' + (k === i ? ' is-on' : k < i ? ' is-done' : '')} onClick={() => goTo(k)} aria-label={`Voir ${x.title}`} aria-current={k === i}>
               <span onAnimationEnd={k === i ? next : undefined} />
             </button>
           ))}
@@ -119,7 +125,7 @@ function HeroSlider() {
   );
 }
 
-const ASSURE = [
+const assure = () => [
   ['truck', 'Livraison offerte', `Dès ${FREE_SHIP} € d'achat`],
   ['refresh', 'Retours gratuits', `Pendant ${RETURN_DAYS} jours`],
   ['box', 'Expédition sous 48 h', 'Colis suivi jusqu\'à chez vous'],
@@ -152,7 +158,7 @@ function Closeup({ p, img, area }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <Link className="closeup" style={{ '--area': area }} to={`/produit/${p.id}`} onPointerEnter={(e) => e.pointerType === 'mouse' && setOver(true)}>
-      <img src={`${BASE}img/${img}.webp`} alt="" loading="lazy" decoding="async" />
+      {!img || /^fs:/.test(img) ? <Photo name={img || p.images[0]} sizes="(max-width: 900px) 50vw, 600px" /> : <img src={`${BASE}img/${img}.webp`} alt="" loading="lazy" decoding="async" />}
       {over && <span className={'closeup__full' + (loaded ? ' is-ready' : '')} onLoadCapture={() => setLoaded(true)}><Photo name={p.images[0]} alt="" /></span>}
       <span className="closeup__tag"><strong>{p.name.replace(/^Nike /, '')}</strong><span>{fmt(p.price)}</span></span>
     </Link>
@@ -160,20 +166,21 @@ function Closeup({ p, img, area }) {
 }
 
 export default function Home() {
-  useTitle('', 'Baskets basses, montantes et running pour homme, femme et enfant. Stock par pointure en direct, livraison offerte dès 100 €, retours gratuits pendant 30 jours.');
+  useTitle('', 'Baskets basses, montantes et running pour homme, femme et enfant. Stock par pointure en direct, livraison et retours suivis.');
   const { products, byId, ready, error } = useCatalog();
   const news = products.filter((p) => p.isNew).slice(0, 4);
   const rest = products.filter((p) => !news.includes(p)).slice(0, 8);
-  const close = CLOSEUPS.map((x) => ({ ...x, p: byId(x.product) })).filter((x) => x.p && x.p.active !== false);
+  const slides = HOME.slides.filter((x) => x.active !== false);
+  const close = HOME.closeups.map((x) => ({ ...x, p: byId(x.product) })).filter((x) => x.p && x.p.active !== false && (x.img || x.p.images.length));
   if (error && !ready) return <div className="container"><LoadError /></div>;
 
   return (
     <>
-      <HeroSlider />
+      {slides.length > 0 && <HeroSlider key={slides.map((x) => x.product + x.cut + x.title).join()} slides={slides} />}
       <Brands />
 
       <section className="container assure" aria-label="Nos garanties">
-        {ASSURE.map(([ic, t, d]) => <div key={t}><Icon name={ic} size={24} /><p><strong>{t}</strong>{d}</p></div>)}
+        {assure().map(([ic, t, d]) => <div key={t}><Icon name={ic} size={24} /><p><strong>{t}</strong>{d}</p></div>)}
       </section>
 
       <nav className="container cats" aria-label="Catégories">
@@ -196,7 +203,7 @@ export default function Home() {
       {close.length > 1 && (
         <section className="container section">
           <div className="section__head"><h2>De tout près</h2></div>
-          <div className={'mosaic' + (close.length < CLOSEUPS.length ? ' mosaic--even' : '')}>{close.map((x) => <Closeup key={x.product} {...x} />)}</div>
+          <div className={'mosaic' + (close.length < 6 ? ' mosaic--even' : '')}>{close.map((x, i) => <Closeup key={x.product} {...x} area={'abcdef'[i]} />)}</div>
         </section>
       )}
 

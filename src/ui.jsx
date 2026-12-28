@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATS, fmt, FREE_SHIP } from './data.js';
-import { backend, DEMO } from './lib/backend.js';
+import { CATS, fmt, FREE_SHIP, SHIPPING } from './data.js';
+import { backend } from './lib/backend.js';
+import { isStored, photoUrl } from './lib/photo.js';
 import { discountPct, lineKey, maxQty, onSale, sizesOf, soldOut, stockOf } from './lib/shop.js';
 import { BASE, Link } from './router.jsx';
 import { useCatalog, useStore } from './store.jsx';
@@ -33,6 +34,9 @@ const ICONS = {
   chat: '<path d="M4 20l1.3-4A8 8 0 1 1 8.2 18.8L4 20Z"/>',
   instagram: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r=".6" fill="currentColor"/>',
   tiktok: '<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 4c.3 2.7 2 4.3 4.5 4.5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+  logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
+  facebook: '<path d="M14 8.5h2.5V5H14a3.5 3.5 0 0 0-3.5 3.5V11H8v3.5h2.5V21H14v-6.5h2.5L17 11h-3V8.5Z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
 };
 export function Icon({ name, size = 20 }) {
@@ -57,11 +61,30 @@ export function Toast({ text, className = 'toast' }) {
 
 /* ---------- Photo ----------
    name : nom d'image du site (air-max-90-drift-profil → public/img/air-max-90-drift-profil.webp et -s.webp)
-   ou adresse complète d'une photo ajoutée depuis l'admin. */
+   « fs:… » pour une photo ajoutée depuis l'admin (voir lib/photo.js), ou une adresse complète. */
 export const isUrl = (name) => /^(data:|https?:|blob:)/.test(name || '');
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+// Photo rangée dans la base : lue seulement quand elle approche de l'écran, dans la taille utile
+function StoredPhoto({ name, eager, ...img }) {
+  const ref = useRef(null);
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    let on = true;
+    const el = ref.current;
+    const show = () => photoUrl(name, el.clientWidth * Math.min(2, window.devicePixelRatio || 1) <= 520).then((u) => on && setSrc(u), () => {});
+    if (eager || !('IntersectionObserver' in window)) { show(); return () => { on = false; }; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); show(); } }, { rootMargin: '300px' });
+    io.observe(el);
+    return () => { on = false; io.disconnect(); };
+  }, [name, eager]);
+  return <img {...img} ref={ref} src={src || BLANK} style={src ? undefined : { opacity: 0 }} />;
+}
 export function Photo({ name, alt = '', eager = false, className, sizes = '(max-width: 640px) 50vw, 300px' }) {
   if (!name) return null;
-  const common = { className, alt, width: 820, height: 754, loading: eager ? 'eager' : 'lazy', decoding: 'async', ...(eager ? { fetchPriority: 'high' } : {}) };
+  const common = { className, alt, width: 820, height: 754, decoding: 'async' };
+  if (isStored(name)) return <StoredPhoto key={name} name={name} eager={eager} {...common} />;
+  common.loading = eager ? 'eager' : 'lazy';
+  if (eager) common.fetchPriority = 'high';
   if (isUrl(name)) return <img {...common} src={name} />;
   return <img {...common} src={`${BASE}img/${name}.webp`} srcSet={`${BASE}img/${name}-s.webp 440w, ${BASE}img/${name}.webp 820w`} sizes={sizes} />;
 }
@@ -202,11 +225,12 @@ export function ShipBar() {
   const { totals } = useStore();
   const left = FREE_SHIP - totals.after;
   const part = Math.min(1, Math.max(0, totals.after / FREE_SHIP));
+  if (!Object.values(SHIPPING).some((m) => m.freeOver)) return null; // aucun mode offert : pas de barre
   return (
     <div className="ship-bar">
       {left > 0
         ? <span>Plus que <strong>{fmt(left)}</strong> pour la livraison offerte</span>
-        : <span className="ok"><Icon name="check" size={16} />Livraison standard et point relais offerts</span>}
+        : <span className="ok"><Icon name="check" size={16} />Livraison offerte</span>}
       <div className="ship-bar__track"><div className="ship-bar__fill" style={{ transform: `scaleX(${part})` }} /></div>
     </div>
   );
@@ -253,15 +277,11 @@ export function Summary({ withShipping = false }) {
         <span>Livraison</span>
         {withShipping
           ? (t.shipping ? <b>{fmt(t.shipping)}</b> : <span className="good">Offerte</span>)
-          : (t.after >= FREE_SHIP ? <span className="good">Offerte</span> : <span>Calculée à l'étape suivante</span>)}
+          : (t.after >= FREE_SHIP && Object.values(SHIPPING).some((m) => m.freeOver) ? <span className="good">Offerte</span> : <span>Calculée à l'étape suivante</span>)}
       </div>
       <div className="sum-row sum-row--total"><span>Total TTC</span><strong>{fmt(withShipping ? t.total : t.after)}</strong></div>
     </>
   );
-}
-export function DemoNote({ children }) {
-  if (!DEMO) return null;
-  return <p className="note"><Icon name="info" size={18} /><span>{children}</span></p>;
 }
 
 /* ---------- Lettre d'information ---------- */
@@ -277,7 +297,7 @@ export function NewsForm({ id }) {
     try {
       await backend.subscribe(mail);
       setMail('');
-      setState({ kind: 'ok', msg: DEMO ? 'Démonstration : l\'adresse est gardée dans ce navigateur seulement.' : 'Merci, votre inscription est enregistrée.' });
+      setState({ kind: 'ok', msg: 'Merci, votre inscription est enregistrée.' });
     } catch (ex) { setState({ kind: 'err', msg: ex.message || 'Inscription impossible. Réessayez dans un instant.' }); }
     setBusy(false);
   };

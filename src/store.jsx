@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { backend } from './lib/backend.js';
-import { addLine, computeTotals, lineKey, maxQty, reconcile } from './lib/shop.js';
+import { SHIPPING } from './config.js';
+import { ACCOUNT_EVENT, accountHint, backend } from './lib/backend.js';
+import { refreshSettings } from './lib/settings.js';
+import { addLine, computeTotals, lineKey, MAX_LINES, maxQty, reconcile } from './lib/shop.js';
 
 function load(key, def) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
@@ -10,40 +12,61 @@ function save(key, val) {
 }
 const asList = (v) => (Array.isArray(v) ? v : []);
 
-/* ---------- Catalogue : produits et codes promo, chargés depuis le backend ---------- */
+/* ---------- Catalogue et réglages ----------
+   Le dernier catalogue connu s'affiche tout de suite, puis il est remplacé par celui de la base. */
 const CatalogCtx = createContext(null);
 export const useCatalog = () => useContext(CatalogCtx);
+const known = () => { const l = load('exs_catalog', null); return Array.isArray(l) && l.length ? l : null; };
 
 export function CatalogProvider({ children }) {
-  const [products, setProducts] = useState(null);
-  const [promos, setPromos] = useState([]);
+  const [products, setProducts] = useState(known);
+  const [fresh, setFresh] = useState(false); // vrai : le stock affiché vient de la base, pas de la visite précédente
+  const [version, setVersion] = useState(0); // change avec les réglages : tout le site se remet à jour
   const [error, setError] = useState('');
+  const at = useRef(0);
 
   const reload = useCallback(async () => {
+    at.current = Date.now();
     try {
-      const [p, c] = await Promise.all([backend.listProducts(), backend.listPromos()]);
-      setProducts(p); setPromos(c); setError('');
+      const [p] = await Promise.all([backend.listProducts(), refreshSettings().then((changed) => { if (changed) setVersion((v) => v + 1); }).catch(() => {})]);
+      setProducts(p); setFresh(true); setError(''); save('exs_catalog', p);
     } catch (e) {
       setError(e.message || 'Chargement impossible.');
     }
   }, []);
   useEffect(() => { reload(); }, [reload]);
+  // De retour sur l'onglet après quelques minutes : le stock a pu changer
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible' && Date.now() - at.current > 180000) reload(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [reload]);
 
   const value = useMemo(() => {
     const all = products || [];
     const map = new Map(all.map((p) => [p.id, p]));
     return {
       ready: products !== null,
-      error,
+      fresh, version, error,
       all,                                             // toutes les paires (admin)
       products: all.filter((p) => p.active !== false), // paires visibles en boutique
-      promos,
       byId: (id) => map.get(id),
       reload
     };
-  }, [products, promos, error, reload]);
+  }, [products, fresh, version, error, reload]);
 
   return <CatalogCtx.Provider value={value}>{children}</CatalogCtx.Provider>;
+}
+
+/* ---------- Compte du client, connu d'une visite à l'autre ---------- */
+export function useAccount() {
+  const [a, setA] = useState(accountHint);
+  useEffect(() => {
+    const on = (e) => { if (e.type !== 'storage' || e.key === 'exs_account') setA(accountHint()); };
+    window.addEventListener(ACCOUNT_EVENT, on); window.addEventListener('storage', on);
+    return () => { window.removeEventListener(ACCOUNT_EVENT, on); window.removeEventListener('storage', on); };
+  }, []);
+  return a;
 }
 
 /* ---------- Panier, favoris, code promo ---------- */
@@ -51,11 +74,12 @@ const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
 
 export function StoreProvider({ children }) {
-  const { ready, byId, reload } = useCatalog();
+  const { fresh, version, byId, reload } = useCatalog();
   const [cart, setCart] = useState(() => asList(load('exs_cart', [])).filter((l) => l?.id && l.size && l.qty > 0).map(({ id, size, qty }) => ({ id, size: String(size), qty })));
   const [favs, setFavs] = useState(() => asList(load('exs_favs', [])));
   const [promo, setPromo] = useState(() => { const p = load('exs_promo', null); return p?.code ? p : null; });
-  const [ship, setShip] = useState('standard');
+  const [picked, setShip] = useState('');
+  const ship = SHIPPING[picked] ? picked : Object.keys(SHIPPING)[0];
   const [layer, setLayer] = useState(null); // 'cart' | 'menu' | 'sizes' | 'filters'
   const [toast, setToast] = useState('');
   // Dernière commande, gardée pour l'onglet en cours : on la retrouve au retour de PayPal
@@ -71,10 +95,10 @@ export function StoreProvider({ children }) {
 
   // Le stock ou le catalogue ont pu changer : on ajuste le panier et on prévient.
   useEffect(() => {
-    if (!ready) return;
+    if (!fresh) return;
     const r = reconcile(cart, byId);
     if (r.changed) { setCart(r.cart); notify('Votre panier a été ajusté au stock disponible.'); }
-  }, [ready, byId, cart, notify]);
+  }, [fresh, byId, cart, notify]);
 
   // Au chargement, on revérifie le code gardé en mémoire : il a pu être désactivé depuis.
   useEffect(() => {
@@ -100,6 +124,7 @@ export function StoreProvider({ children }) {
 
   const add = useCallback((item) => {
     const r = addLine(cart, item, byId(item.id));
+    if (r.full) { notify(`Un panier contient ${MAX_LINES} paires différentes au maximum.`); return false; }
     if (!r.added) { notify(`Tout le stock en ${item.size} est déjà dans votre panier.`); return false; }
     setCart(r.cart);
     setBump((b) => b + 1);
@@ -141,7 +166,7 @@ export function StoreProvider({ children }) {
     totals: computeTotals(cart, promo?.percent, ship, byId),
     add, setQty, remove, toggleFav, applyPromo, removePromo: () => setPromo(null),
     setShip, setLayer, notify, placeOrder
-  }), [cart, favs, promo, ship, layer, toast, order, bump, byId, add, setQty, remove, toggleFav, applyPromo, notify, placeOrder]);
+  }), [cart, favs, promo, ship, version, layer, toast, order, bump, byId, add, setQty, remove, toggleFav, applyPromo, notify, placeOrder]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

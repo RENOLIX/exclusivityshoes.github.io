@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { applyShop, FREE_SHIP, SHIPPING, SHOP, shopDoc } from '../src/config.js';
 import { ALL_SIZES, SEED_PRODUCTS } from '../src/data.js';
 import * as S from '../src/lib/shop.js';
 
@@ -48,9 +50,52 @@ test('catégorie enfant : séparée des adultes, avec des pointures connues', ()
   for (const x of SEED_PRODUCTS) for (const s of Object.keys(x.stock)) assert.ok(ALL_SIZES.includes(s), `${x.id} ${s}`);
 });
 
-test('catalogue de départ : les anciennes paires partent, celles ajoutées dans l\'admin restent', () => {
-  const seeds = [{ id: 'neuve', price: 10 }];
-  assert.deepEqual(S.mergeSeeds([{ id: 'ajoutee' }, { id: 'ancienne' }, { id: 'neuve', price: 8 }], seeds, ['ancienne']), [{ id: 'ajoutee' }, { id: 'neuve', price: 10 }]);
+test('panier : 8 lignes au maximum, celles déjà là peuvent grossir', () => {
+  const full = Array.from({ length: S.MAX_LINES }, (_, i) => ({ id: 'x' + i, size: '42', qty: 1 }));
+  const r = S.addLine(full, { id: 'a', size: '42', qty: 1 }, p);
+  assert.equal(r.full, true); assert.equal(r.cart, full);
+  full[0] = { id: 'a', size: '42', qty: 1 };
+  assert.equal(S.addLine(full, { id: 'a', size: '42', qty: 1 }, p).cart[0].qty, 2);
+});
+test('codes promo : actif, désactivé, expiré', () => {
+  assert.equal(S.promoOn({ active: true }), true);
+  assert.equal(S.promoOn({ active: true, until: null }), true);
+  assert.equal(S.promoOn({ active: false }), false);
+  assert.equal(S.promoOn({ active: true, until: '2020-01-01T00:00:00Z' }), false);
+  assert.equal(S.promoOn({ active: true, until: new Date(Date.now() + 1e6).toISOString() }), true);
+  assert.equal(S.promoOn(null), false);
+});
+test('téléphone : numéro complet avec indicatif', () => {
+  assert.equal(S.fullPhone('33', '06 12 34 56 78'), '+33 612345678');
+  assert.equal(S.fullPhone('34', '611 33 10 32'), '+34 611331032');
+  assert.equal(S.fullPhone('39', '02 1234567'), '+39 021234567');
+  assert.equal(S.fullPhone('33', '0034 611 331 032'), '+34 611 331 032');
+  assert.equal(S.fullPhone('33', '+213 550 12 34 56'), '+213 550 12 34 56');
+});
+test('suivi : même empreinte quelle que soit la casse', async () => {
+  const k = await S.trackKey('EXS-0A1B2C3D', 'client@exemple.fr');
+  assert.match(k, /^[0-9a-f]{64}$/);
+  assert.equal(await S.trackKey(' exs-0a1b2c3d ', 'Client@Exemple.FR '), k);
+  assert.notEqual(await S.trackKey('EXS-0A1B2C3D', 'autre@exemple.fr'), k);
+});
+test('réglages : ceux de l\'admin remplacent ceux du code', () => {
+  const before = shopDoc();
+  const next = structuredClone(before);
+  next.freeShip = 60; next.email = 'a@b.fr'; next.legal.siret = '123';
+  next.shipping.relais.active = false; next.shipping.standard.price = 5.5; next.shipping.moto = { label: 'Coursier', delay: '2 h', price: 12, freeOver: false, active: true, pos: -1 };
+  applyShop(next);
+  assert.equal(FREE_SHIP, 60); assert.equal(SHOP.email, 'a@b.fr'); assert.equal(SHOP.legal.siret, '123');
+  assert.deepEqual(Object.keys(SHIPPING), ['moto', 'standard', 'express']);
+  assert.equal(S.computeTotals([{ id: 'a', size: '42', qty: 1 }], 0, 'standard', byId).shipping, 5.5);
+  assert.equal(S.computeTotals([{ id: 'b', size: '42', qty: 1 }], 0, 'standard', byId).shipping, 0);
+  applyShop(before);
+  assert.deepEqual(shopDoc(), before);
+});
+test('pays : indicatif pour chaque pays habité, départements français complets', () => {
+  const geo = JSON.parse(readFileSync(new URL('../src/geo.json', import.meta.url)));
+  assert.equal(geo.countries.length, 249); assert.equal(geo.regions.FR.length, 101);
+  assert.ok(geo.countries.filter((c) => !c[2]).length <= 7);
+  assert.equal(geo.countries.find((c) => c[0] === 'ES')[2], '34');
 });
 
 test('filtres : mixte dans homme et femme, pointure en stock, recherche sans accent', () => {

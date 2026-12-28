@@ -13,6 +13,7 @@ export default defineConfig({
   // Sous-dossier éventuel de GitHub Pages, fourni par .github/workflows/deploy.yml ; « / » avec un nom de domaine
   base: (process.env.BASE_PATH || '').replace(/\/$/, '') + '/',
   plugins: [react(), noCrossorigin],
-  build: { target: ['es2019', ...OLD_BROWSERS], cssTarget: OLD_BROWSERS },
+  // Le module Firebase contient des entiers BigInt, compris par tous ces navigateurs : inutile de le signaler
+  build: { target: ['es2019', ...OLD_BROWSERS], cssTarget: OLD_BROWSERS, rolldownOptions: { checks: { toleratedTransform: false } } },
   server: { port: Number(process.env.PORT) || 5173, host: '127.0.0.1' }
 });

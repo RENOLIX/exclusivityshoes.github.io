@@ -26,9 +26,37 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Base de test (émulateur Firebase) : règles de sécurité, puis le vrai site dans Chrome, de l'inscription à l'admin
+  base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm install --no-save --no-audit --no-fund firebase-tools@16 @firebase/rules-unit-testing@6 playwright-core
+      - run: npx vite build --outDir essai
+        env:
+          VITE_EMULATOR: 127.0.0.1
+      - run: npx firebase emulators:exec --only auth,firestore --project exclusiviter-2711d "node --test tests/base/regles.mjs"
+      - run: npx firebase emulators:exec --only auth,firestore --project exclusiviter-2711d "node tests/base/parcours.mjs"
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: captures
+          path: captures
+          retention-days: 7
+
   # Ne se lance que si GitHub Pages est activé (Settings, Pages, Source : GitHub Actions)
   publier:
-    needs: verifier
+    needs: [verifier, base]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event.repository.has_pages
     runs-on: ubuntu-latest
     permissions:
@@ -51,8 +79,6 @@ jobs:
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

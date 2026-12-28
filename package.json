@@ -7,12 +7,12 @@
     "dev": "vite",
     "build": "vite build && node tools/pages.mjs",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test tests/shop.test.js"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
-    "@supabase/supabase-js": "^2.121.0",
+    "firebase": "^13.5.1",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

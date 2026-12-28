@@ -1,7 +1,8 @@
 /* Règles de la boutique, sans affichage : stock, prix, filtres, pointures. Testées dans tests/shop.test.js. */
 import { FREE_SHIP, SHIPPING } from '../config.js';
 
-export const MAX_QTY = 10;                                   // par ligne de panier
+export const MAX_QTY = 10;  // par ligne de panier
+export const MAX_LINES = 8; // lignes par commande : la base vérifie chacune d'elles
 export const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100; // évite les 89,80000000000001 €
 export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 export const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -67,6 +68,7 @@ export function addLine(cart, item, product) {
   const had = cart.find((l) => lineKey(l) === k)?.qty || 0;
   const qty = Math.min(max, had + item.qty);
   if (qty <= had) return { cart, added: 0 };
+  if (!had && cart.length >= MAX_LINES) return { cart, added: 0, full: true };
   const next = had ? cart.map((l) => (lineKey(l) === k ? { ...l, qty } : l)) : [...cart, { id: item.id, size: item.size, qty }];
   return { cart: next, added: qty - had };
 }
@@ -87,10 +89,11 @@ export function computeTotals(cart, percent, ship, byId) {
   const sub = cents(cart.reduce((n, l) => n + (byId(l.id)?.price || 0) * l.qty, 0));
   const discount = cents((sub * (percent || 0)) / 100);
   const after = cents(sub - discount);
-  const priceOf = (k) => (SHIPPING[k].freeOver && after >= FREE_SHIP ? 0 : SHIPPING[k].price);
+  const priceOf = (k) => (!SHIPPING[k] || (SHIPPING[k].freeOver && after >= FREE_SHIP) ? 0 : SHIPPING[k].price);
   const shipping = cart.length ? priceOf(ship) : 0;
   return { sub, discount, after, shipping, total: cents(after + shipping), priceOf };
 }
+export const promoOn = (p) => !!p?.active && (!p.until || new Date(p.until).getTime() > Date.now());
 
 /* ---------- Pointures ----------
    Pointure européenne (point de Paris) : (longueur du pied + 1,5 cm d'aisance) × 1,5 */
@@ -101,6 +104,17 @@ export function sizeForFoot(cm) {
   return Math.ceil((v + 1.5) * 1.5 - 0.1);
 }
 
-/* Démonstration : le catalogue de départ a changé depuis la dernière visite. Les paires de départ
-   retenues par le navigateur sont remplacées, celles ajoutées dans l'admin sont gardées. */
-export const mergeSeeds = (stored, seeds, known) => [...stored.filter((p) => !known.includes(p.id) && !seeds.some((s) => s.id === p.id)), ...seeds];
+/* ---------- Téléphone : « 06 12 34 56 78 » en France devient « +33 612345678 » ---------- */
+export function fullPhone(dial, number) {
+  const n = String(number || '').trim();
+  if (/^(\+|00)/.test(n)) return '+' + n.replace(/^(\+|00)/, '').replace(/[^\d ]/g, '').trim();
+  const digits = n.replace(/\D/g, '');
+  return dial ? `+${dial} ${dial === '39' ? digits : digits.replace(/^0/, '')}` : digits; // en Italie, le 0 du début reste
+}
+
+/* Empreinte d'un texte : adresse d'un suivi de commande (numéro + e-mail), impossible à deviner sans les deux */
+export async function digest(text) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+export const trackKey = (num, email) => digest(`${String(num).trim().toUpperCase()}|${String(email).trim().toLowerCase()}`);

@@ -1,6 +1,6 @@
-/* Catalogue de départ d'Exclusivityshoes : il remplit la boutique au premier lancement,
+/* Catalogue de départ d'Exclusivityshoes : il est copié dans la base à la création du premier compte administrateur,
    ensuite tout se gère depuis la page admin (/admin). */
-export { FREE_SHIP, RETURN_DAYS, SHIPPING, SHOP } from './config.js';
+export { FREE_SHIP, RETURN_DAYS, SHIPPING, SHOP, telLink, waLink } from './config.js';
 export { discountPct, inCat, onSale } from './lib/shop.js';
 
 export const CATS = { homme: 'Homme', femme: 'Femme', enfant: 'Enfant', mixte: 'Mixte' };
@@ -81,6 +81,17 @@ export const CLOSEUPS = [
   { product: 'nike-air-force-1-07-flyease', img: 'detail-air-force-1', area: 'e' },
   { product: 'nike-p-6000', img: 'detail-p-6000', area: 'f' }
 ];
+
+/* Accueil : ce que l'admin a enregistré remplace ces valeurs (document settings/home).
+   Une diapositive peut avoir une photo détourée (cut) ou, sans elle, la première photo de la paire. */
+export const HOME = { announce: '', slides: SLIDES, closeups: CLOSEUPS };
+export const homeDoc = () => structuredClone({ announce: HOME.announce, slides: HOME.slides, closeups: HOME.closeups.map(({ product, img }) => ({ product, img })) });
+export function applyHome(d) {
+  if (!d) return;
+  if (typeof d.announce === 'string') HOME.announce = d.announce;
+  if (Array.isArray(d.slides)) HOME.slides = d.slides;
+  if (Array.isArray(d.closeups)) HOME.closeups = d.closeups.slice(0, 6).map((x, i) => ({ ...x, area: 'abcdef'[i] }));
+}
 
 /* Commandes */
 export const ORDER_STATUS = { nouvelle: 'Nouvelle', preparation: 'En préparation', expediee: 'Expédiée', livree: 'Livrée', annulee: 'Annulée' };

@@ -1,15 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ALL_SIZES, fmt, FREE_SHIP, RETURN_DAYS, SHOP } from './data.js';
-import { DEMO } from './lib/backend.js';
-import { HAS_PAYPAL } from './lib/paypal.js';
+import { ALL_SIZES, fmt, FREE_SHIP, HOME, RETURN_DAYS, SHOP, telLink, waLink } from './data.js';
+import { hasPaypal } from './lib/paypal.js';
 import { footLength, lineKey, sizeForFoot } from './lib/shop.js';
 import { Link, useRoute } from './router.jsx';
-import { useStore } from './store.jsx';
+import { useAccount, useCatalog, useStore } from './store.jsx';
 import { CartLine, EmptyCart, Icon, Logo, NewsForm, ShipBar, Toast, useTrap } from './ui.jsx';
 import Home from './Home.jsx';
 import Shop from './Shop.jsx';
 import Product from './Product.jsx';
-import Info, { INFO, waLink } from './Info.jsx';
+import Info, { INFO } from './Info.jsx';
+import Account from './Account.jsx';
 import { Cart, Checkout, Confirmation, Favorites, NotFound, Track } from './pages.jsx';
 
 // L'admin est chargé à part : les visiteurs de la boutique ne téléchargent pas son code.
@@ -17,6 +17,7 @@ const Admin = lazy(() => import('./admin/Admin.jsx'));
 
 function Header({ route }) {
   const { count, favCount, bump, setLayer } = useStore();
+  const account = useAccount();
   const on = route.name === 'boutique' ? route.params.cat || (route.params.promo === '1' ? 'promo' : 'tous') : null;
   const link = (cat, label) => <Link to={cat === 'tous' ? '/boutique' : cat === 'promo' ? '/boutique?promo=1' : `/boutique?cat=${cat}`} aria-current={on === cat ? 'page' : undefined}>{label}</Link>;
   return (
@@ -30,6 +31,7 @@ function Header({ route }) {
         </nav>
         <div className="header__actions">
           <Link className="icon-btn" to="/boutique?focus=1" aria-label="Rechercher"><Icon name="search" /></Link>
+          <Link className="icon-btn header__user" to="/compte" aria-label={account ? `Mon compte (${account.name || account.email})` : 'Se connecter'}><Icon name="user" />{account && <span className="header__on" />}</Link>
           <Link className="icon-btn header__fav" to="/favoris" aria-label={`Mes favoris (${favCount})`}><Icon name="heart" />{favCount > 0 && <span className="count-dot count-dot--quiet">{favCount}</span>}</Link>
           <button type="button" className="icon-btn" onClick={() => setLayer('cart')} aria-label={`Ouvrir le panier (${count})`}><Icon name="bag" />{count > 0 && <span key={bump} className={'count-dot' + (bump ? ' bump' : '')}>{count}</span>}</button>
         </div>
@@ -40,7 +42,7 @@ function Header({ route }) {
 
 function Footer() {
   const { setLayer } = useStore();
-  const socials = [[SHOP.instagram, 'instagram', 'Instagram'], [SHOP.tiktok, 'tiktok', 'TikTok'], [waLink, 'chat', 'WhatsApp'], [SHOP.email && `mailto:${SHOP.email}`, 'mail', 'Nous écrire']].filter(([h]) => h);
+  const socials = [[SHOP.instagram, 'instagram', 'Instagram'], [SHOP.tiktok, 'tiktok', 'TikTok'], [SHOP.facebook, 'facebook', 'Facebook'], [waLink(), 'chat', 'WhatsApp'], [SHOP.email && `mailto:${SHOP.email}`, 'mail', 'Nous écrire']].filter(([h]) => h);
   return (
     <footer className="footer">
       <div className="container">
@@ -48,20 +50,24 @@ function Footer() {
           <div className="footer__brand">
             <Link to="/"><Logo light /></Link>
             <p>Basses, montantes et running, avec le stock de chaque pointure affiché en direct.</p>
+            <address className="footer__contact">
+              {SHOP.email && <a href={`mailto:${SHOP.email}`}><Icon name="mail" size={18} />{SHOP.email}</a>}
+              {SHOP.phone && <a href={telLink()}><Icon name="phone" size={18} />{SHOP.phone}</a>}
+            </address>
             {socials.length > 0 && <div className="footer__social">{socials.map(([href, ic, label]) => <a key={ic} href={href} aria-label={label} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}><Icon name={ic} /></a>)}</div>}
           </div>
           <div className="footer__col"><h2>Boutique</h2>
             <Link to="/boutique">Toutes les baskets</Link><Link to="/boutique?cat=homme">Homme</Link><Link to="/boutique?cat=femme">Femme</Link><Link to="/boutique?cat=enfant">Enfant</Link><Link to="/boutique?promo=1">Promotions</Link>
           </div>
           <div className="footer__col"><h2>Aide</h2>
-            <Link to="/suivi">Suivre ma commande</Link><Link to="/livraison-retours">Livraison et retours</Link><button type="button" onClick={() => setLayer('sizes')}>Guide des pointures</button><Link to="/contact">Nous contacter</Link>
+            <Link to="/compte">Mon compte</Link><Link to="/suivi">Suivre ma commande</Link><Link to="/livraison-retours">Livraison et retours</Link><button type="button" onClick={() => setLayer('sizes')}>Guide des pointures</button><Link to="/contact">Nous contacter</Link>
           </div>
           <div className="footer__col footer__news"><h2>Lettre d'information</h2><p>Les nouvelles paires et les promotions, une fois par mois.</p><NewsForm id="news-footer" /></div>
         </div>
         <div className="footer__bottom">
           <p>© {new Date().getFullYear()} {SHOP.name}</p>
           <nav className="footer__legal" aria-label="Informations légales"><Link to="/mentions-legales">Mentions légales</Link><Link to="/cgv">Conditions de vente</Link><Link to="/confidentialite">Confidentialité</Link></nav>
-          {HAS_PAYPAL && <p>Paiement sécurisé par PayPal</p>}
+          {hasPaypal() && <p>Paiement sécurisé par PayPal</p>}
         </div>
         <p className="footer__credit">Developed by <a href="https://sitemagique.com" target="_blank" rel="noopener">SITEMAGIQUE</a></p>
       </div>
@@ -103,10 +109,11 @@ function CartDrawer() {
 function MenuDrawer() {
   const { setLayer } = useStore();
   const close = () => setLayer(null);
+  const account = useAccount();
   return (
     <Drawer id="menu" side="left" label="Menu" head={<Logo />}>
       <nav className="mnav">
-        {[['/boutique', 'Toutes les baskets'], ['/boutique?cat=homme', 'Homme'], ['/boutique?cat=femme', 'Femme'], ['/boutique?cat=enfant', 'Enfant'], ['/boutique?promo=1', 'Promotions'], ['/favoris', 'Mes favoris'], ['/suivi', 'Suivre ma commande'], ['/contact', 'Nous contacter']]
+        {[['/boutique', 'Toutes les baskets'], ['/boutique?cat=homme', 'Homme'], ['/boutique?cat=femme', 'Femme'], ['/boutique?cat=enfant', 'Enfant'], ['/boutique?promo=1', 'Promotions'], ['/compte', account ? 'Mon compte' : 'Se connecter'], ['/favoris', 'Mes favoris'], ['/suivi', 'Suivre ma commande'], ['/contact', 'Nous contacter']]
           .map(([to, label]) => <Link key={to} to={to} onClick={close}>{label}</Link>)}
         <button type="button" onClick={() => setLayer('sizes')}>Guide des pointures</button>
       </nav>
@@ -146,6 +153,7 @@ function SizeGuide() {
 export default function App() {
   const route = useRoute();
   const { layer, setLayer, toast } = useStore();
+  useCatalog(); // les réglages de l'admin arrivent avec le catalogue : tout le site suit
   const main = useRef(null);
   const first = useRef(true);
 
@@ -174,14 +182,19 @@ export default function App() {
   else if (route.name === 'panier') page = <Cart />;
   else if (route.name === 'commande') page = <Checkout />;
   else if (route.name === 'confirmation') page = <Confirmation params={route.params} />;
-  else if (route.name === 'suivi') page = <Track />;
+  else if (route.name === 'suivi') page = <Track params={route.params} />;
+  else if (route.name === 'compte') page = <Account params={route.params} />;
   else if (Object.hasOwn(INFO, route.name)) page = <Info name={route.name} />;
   else page = <NotFound />;
 
   return (
     <>
       <a className="skip" href="#app">Aller au contenu</a>
-      <div className="announce"><p>{DEMO ? 'Démonstration : les commandes ne sont pas transmises' : <>Livraison offerte dès {FREE_SHIP} €<span>, retours gratuits pendant {RETURN_DAYS} jours</span></>}</p></div>
+      <div className="announce"><div className="container announce__in">
+        <p>{HOME.announce || <>Livraison offerte dès {FREE_SHIP} €<span>, retours gratuits pendant {RETURN_DAYS} jours</span></>}</p>
+        {SHOP.email && <a className="announce__mail" href={`mailto:${SHOP.email}`}><Icon name="mail" size={15} />{SHOP.email}</a>}
+        {SHOP.phone && <a href={telLink()}><Icon name="phone" size={15} />{SHOP.phone}</a>}
+      </div></div>
       <Header route={route} />
       <main id="app" tabIndex={-1} ref={main} key={route.key}>{page}</main>
       <Footer />

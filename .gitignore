@@ -1,5 +1,7 @@
 node_modules
 dist
+essai
+captures
 .claude
 *.log
 *.local
