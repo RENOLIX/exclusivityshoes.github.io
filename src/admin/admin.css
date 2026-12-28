@@ -101,7 +101,7 @@
 .adm-list li > div:first-child { display: grid; gap: 2px; min-width: 0; }
 .adm-list strong { font-size: 14px; font-weight: 600; }
 .adm-list__end { display: flex; align-items: center; gap: 14px; flex: none; }
-.adm-list li > .adm-list__prod { display: flex; align-items: center; gap: 12px; }
+.adm-list li > .adm-list__prod:first-child { display: flex; align-items: center; gap: 12px; }
 .adm-list__prod strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adm-rank { width: 20px; font: 700 13px var(--display); color: var(--ink-3); flex: none; }
 .adm-thumb { width: 46px; height: 42px; border-radius: 8px; overflow: hidden; background: var(--tile); flex: none; display: block; }

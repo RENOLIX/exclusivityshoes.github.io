@@ -1,5 +1,5 @@
 /* Éléments communs aux pages de l'admin : icônes, panneau, confirmation, interrupteur, exports. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ORDER_STATUS } from '../data.js';
 import { useTrap } from '../ui.jsx';
 
@@ -154,12 +154,24 @@ export function Confirm({ text, onYes, onNo, busy, yes = 'Supprimer', icon = 'tr
     </div>
   );
 }
+/* Interrupteur. Quand onChange enregistre dans la base, il bascule tout de suite, puis suit la vraie valeur (retour en arrière si c'est refusé). */
 export function Toggle({ checked, onChange, label }) {
+  const [want, setWant] = useState(null);
+  const timer = useRef(0);
+  useEffect(() => { setWant(null); return () => clearTimeout(timer.current); }, [checked]);
+  const change = (e) => {
+    const v = e.target.checked;
+    const out = onChange(v);
+    if (typeof out?.then !== 'function') return;
+    clearTimeout(timer.current);
+    setWant(v);
+    out.finally(() => { timer.current = setTimeout(() => setWant(null), 700); });
+  };
   return (
-    <label className="adm-toggle">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <i aria-hidden="true" /><span className="sr-only">{label}</span>
-    </label>
+    <span className="adm-toggle">
+      <input type="checkbox" checked={want ?? checked} onChange={change} aria-label={label} />
+      <i aria-hidden="true" />
+    </span>
   );
 }
 

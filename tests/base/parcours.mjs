@@ -58,6 +58,7 @@ async function slide(p) {
   await p.mouse.move(t.x + t.width - 8, t.y + t.height / 2, { steps: 25 }); await p.mouse.up();
 }
 const add = async (p, id, size) => { await open(p, '/produit/' + id); await p.locator('.sizes').getByRole('button', { name: size, exact: true }).click(); await p.locator('.buy').getByRole('button', { name: 'Ajouter au panier' }).click(); await until('panier', () => p.locator('.drawer--right.is-open .line').first().isVisible()); };
+const empty = async (p) => { await p.evaluate(() => { localStorage.setItem('exs_cart', '[]'); localStorage.removeItem('exs_promo'); }); await open(p, '/panier'); };
 const toast = (p, t) => until(`message absent : ${t}`, async () => (await text(p, '.adm-toast')).includes(t));
 
 await until('site de test', async () => (await fetch(SITE)).ok, 20000);
@@ -229,9 +230,9 @@ await step('produits : dupliquer, masquer, ranger, filtrer, supprimer', async ()
 
 /* ---------- Codes, messages, abonnés, clients ---------- */
 await step('codes promo : créer, désactiver, supprimer', async () => {
-  await side('Codes promo'); await until('liste', () => chef.getByText('BIENVENUE10').isVisible());
+  await side('Codes promo'); await until('liste', () => chef.getByText('BIENVENUE10', { exact: true }).isVisible());
   await field(chef, /^Code/).fill('ete20'); await chef.getByLabel('Remise (%)').fill('20'); await chef.getByLabel(/Dernier jour/).fill('2099-12-31'); await chef.getByRole('button', { name: 'Créer le code' }).click(); await toast(chef, 'Code ETE20 créé.');
-  await open(v, '/panier'); await add(v, AF1, '39'); await open(v, '/panier'); await v.locator('#promo').fill('ETE20'); await v.getByRole('button', { name: 'Appliquer' }).click(); await has(v, 'Code ETE20 appliqué'); await v.getByRole('button', { name: 'Retirer', exact: true }).first().click();
+  await empty(v); await add(v, AF1, '39'); await open(v, '/panier'); await v.locator('#promo').fill('ETE20'); await v.getByRole('button', { name: 'Appliquer' }).click(); await has(v, 'Code ETE20 appliqué'); await v.getByRole('button', { name: 'Retirer', exact: true }).first().click();
   await chef.getByLabel('Activer le code ETE20').uncheck(); await toast(chef, 'désactivé'); await v.locator('#promo').fill('ETE20'); await v.getByRole('button', { name: 'Appliquer' }).click(); await has(v, 'n\'est pas valide');
   await chef.getByRole('button', { name: 'Supprimer le code ETE20' }).click(); await chef.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click(); await until('supprimé', async () => (await read('promos')).length === 1);
 }, chef);
@@ -272,7 +273,7 @@ await step('réglages : contrôles, livraison, pays, PayPal ; la boutique suit',
   await chef.getByLabel('Délai de retour (jours)').fill('30'); await chef.getByLabel('Livraison offerte dès (€)').fill('200'); await chef.getByLabel('Prix (€)').first().fill('6,50'); await chef.getByLabel('Point relais : proposé aux clients').uncheck();
   await chef.getByLabel(/E-mail du compte PayPal/).fill('paypal-essai@exemple.fr'); await pick(chef, 'adm-country', 'fran', 'France'); await pick(chef, 'adm-country', 'espa', 'Espagne');
   await chef.locator('.adm-savebar').getByRole('button', { name: 'Enregistrer' }).click(); await toast(chef, 'Réglages enregistrés');
-  await open(v, '/commande'); await until('bouton payer', async () => (await text(v, '.slide-commit__text--plain')).includes('payer')); await until('livraison', async () => (await text(v, '.co-ship')).includes('6,50')); await v.locator('#ship').click(); same('modes', await v.getByRole('option').count(), 2); await v.keyboard.press('Escape');
+  await empty(v); await add(v, AF1, '39'); await open(v, '/commande'); await until('bouton payer', async () => (await text(v, '.slide-commit__text--plain')).includes('payer')); await until('livraison', async () => (await text(v, '.co-ship')).includes('6,50')); await v.locator('#ship').click(); same('modes', await v.getByRole('option').count(), 2); await v.keyboard.press('Escape');
   await v.locator('#paysCode').click(); same('pays', await v.getByRole('option').count(), 2); await v.keyboard.press('Escape');
   let paypal; await v.route('**://www.paypal.com/**', (r) => { paypal = new URL(r.request().url()); r.fulfill({ status: 200, contentType: 'text/html', body: 'PayPal' }); });
   await v.locator('#email').fill('lea.visiteuse@exemple.fr'); await until('Lyon', async () => (await v.locator('#ville').inputValue()) === 'Lyon'); await slide(v); await until('PayPal', () => paypal);
