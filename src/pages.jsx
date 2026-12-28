@@ -157,6 +157,7 @@ export function Checkout() {
       </nav>
       <div className="page-head"><h1>Finaliser la commande</h1></div>
       <form className="cols" onSubmit={submit} noValidate>
+        <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Vérifier</button>
         <div>
           <fieldset className="co-step"><legend>Vos coordonnées</legend>
             <div className="form-grid">

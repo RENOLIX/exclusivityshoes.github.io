@@ -12,7 +12,7 @@ const PASS = { chef: 'essai-chef-' + Date.now(), client: 'essai-client-' + Date.
 mkdirSync('captures', { recursive: true });
 const server = spawn('npx', ['vite', 'preview', '--outDir', 'essai', '--port', '5190', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (what, f, ms = 12000) => { const end = Date.now() + ms; let last; while (Date.now() < end) { try { last = await f(); if (last) return last; } catch (e) { last = e.message; } await sleep(150); } throw new Error(`${what} (dernier état : ${JSON.stringify(last)?.slice(0, 200)})`); };
+const until = async (what, f, ms = 8000) => { const end = Date.now() + ms; let last; while (Date.now() < end) { try { last = await f(); if (last) return last; } catch (e) { last = e.message; } await sleep(150); } throw new Error(`${what} (dernier état : ${JSON.stringify(last)?.slice(0, 200)})`); };
 const same = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what} : ${JSON.stringify(a)} au lieu de ${JSON.stringify(b)}`); };
 const val = (v) => { const [t, x] = Object.entries(v)[0]; return t === 'integerValue' || t === 'doubleValue' ? Number(x) : t === 'mapValue' ? Object.fromEntries(Object.entries(x.fields || {}).map(([k, y]) => [k, val(y)])) : t === 'arrayValue' ? (x.values || []).map(val) : x; };
 const read = async (path) => { const r = await fetch(DB + path, { headers: { Authorization: 'Bearer owner' } }); if (r.status === 404) return null; const d = await r.json(); return d.fields ? val({ mapValue: d }) : (d.documents || []).map((x) => ({ id: x.name.split('/').pop(), ...val({ mapValue: x }) })); };
@@ -24,7 +24,13 @@ let quiet = false; // erreurs attendues (mauvais mot de passe…)
 async function visitor(name, size = { width: 1366, height: 850 }) {
   const c = await browser.newContext({ viewport: size, locale: 'fr-FR', timezoneId: 'Europe/Paris', acceptDownloads: true });
   const p = await c.newPage();
-  p.setDefaultTimeout(12000);
+  p.setDefaultTimeout(8000);
+  // Journal : messages affichés et requêtes en échec, montrés quand une étape échoue
+  p.log = [];
+  await p.exposeFunction('__say', (t) => { if (t && p.log.at(-1) !== t) p.log.push(t); });
+  await p.addInitScript(() => { new MutationObserver(() => { const t = document.querySelector('.toast, .adm-toast'); if (t?.innerText.trim()) window.__say(t.innerText.trim()); }).observe(document, { subtree: true, childList: true, characterData: true }); });
+  p.on('requestfailed', (r) => p.log.push(`${r.method()} ${r.url().slice(0, 140)} : ${r.failure()?.errorText}`));
+  p.on('response', (r) => { if (r.status() >= 400 || r.url().includes('geo.api')) p.log.push(`${r.status()} ${r.url().slice(0, 140)}`); });
   p.on('pageerror', (e) => noise.push(`${name} ${p.url()} : ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error' && !quiet) noise.push(`${name} ${p.url()} : ${m.text().slice(0, 300)}`); });
   return p;
@@ -34,7 +40,7 @@ async function step(name, f, page) {
   count++;
   const t = Date.now();
   try { await f(); console.log(`✔ ${name} (${Date.now() - t} ms)`); }
-  catch (e) { bad++; console.log(`✖ ${name}\n    ${e.message.split('\n').slice(0, 6).join('\n    ')}`); await page?.screenshot({ path: `captures/ECHEC-${bad}.png` }).catch(() => {}); }
+  catch (e) { bad++; console.log(`✖ ${name}\n    ${e.message.split('\n').slice(0, 6).join('\n    ')}`); if (page?.log.length) console.log(`    journal : ${page.log.slice(-6).join(' | ')}`); await page?.screenshot({ path: `captures/ECHEC-${bad}.png` }).catch(() => {}); }
 }
 const pick = async (p, id, typed, option) => { await p.locator('#' + id).click(); if (typed) await p.locator('#' + id).fill(typed); await p.getByRole('option', { name: option }).first().click(); };
 const text = (p, sel) => p.locator(sel).first().innerText();
@@ -58,8 +64,8 @@ let num;
 const main = async () => {
 /* ---------- Premier administrateur ---------- */
 await step('admin : le premier compte demande seulement nom, e-mail, mot de passe', async () => {
-  await open(chef, '/admin');
-  await has(chef, 'Créer le compte administrateur');
+  quiet = true; await open(chef, '/admin');
+  await has(chef, 'Créer le compte administrateur'); quiet = false;
   same('champs', await chef.locator('.adm-login input').evaluateAll((l) => l.map((x) => x.name)), ['name', 'email', 'password']);
   await chef.getByRole('button', { name: 'Créer mon compte' }).click(); await has(chef, 'Indiquez votre nom.');
   await chef.locator('[name=name]').fill('Chef Boutique'); await chef.locator('[name=email]').fill('chef@exemple.fr'); await chef.locator('[name=password]').fill(PASS.chef);
@@ -289,7 +295,7 @@ await step('équipe : créer un employé, ses pages, retirer son accès', async 
 /* ---------- Toutes les pages, ordinateur et téléphone : captures et débordements ---------- */
 const views = async () => {
 await step('préparer : administrateur, client, commandes, message', async () => {
-  await open(chef, '/admin'); await chef.locator('[name=name]').fill('Chef Boutique'); await chef.locator('[name=email]').fill('chef@exemple.fr'); await chef.locator('[name=password]').fill(PASS.chef); await chef.getByRole('button', { name: 'Créer mon compte' }).click();
+  quiet = true; await open(chef, '/admin'); await chef.locator('[name=name]').fill('Chef Boutique'); quiet = false; await chef.locator('[name=email]').fill('chef@exemple.fr'); await chef.locator('[name=password]').fill(PASS.chef); await chef.getByRole('button', { name: 'Créer mon compte' }).click();
   await until('catalogue de départ', async () => (await read('products')).length === 6 && (await read('settings/shop')) && (await read('settings/home')));
   await open(cl, '/compte'); await cl.getByRole('button', { name: 'Je m\'inscris' }).click(); await cl.locator('#name').fill('Karim Benali'); await cl.locator('#email').fill('karim.benali.adresse-assez-longue@exemple.fr'); await cl.locator('#password').fill(PASS.client); await cl.getByRole('button', { name: 'Créer mon compte' }).click(); await has(cl, 'Bonjour Karim');
   await cl.locator('#tel').fill('0612345678'); await cl.locator('#adresse').fill('3 avenue Foch'); await cl.locator('#cp').fill('75001'); await until('Paris', async () => (await cl.locator('#ville').inputValue()) === 'Paris'); await cl.locator('form.panel').getByRole('button', { name: 'Enregistrer', exact: true }).click(); await has(cl, 'Adresse enregistrée.');

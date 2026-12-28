@@ -62,25 +62,21 @@ service cloud.firestore {
     /* Achat : chaque paire vérifie ses propres lignes dans la commande créée au même instant (prix, nom, quantité),
        et seul le stock des pointures commandées baisse, exactement de la quantité achetée.
        La vérification est répartie entre les paires et la commande : Firestore limite chaque document à 1000 calculs. */
-    function sold(line, p, stock) {
-      return line.keys().hasOnly(['id', 'name', 'img', 'size', 'qty', 'unit'])
-        && line.qty is int && line.qty >= 1 && line.qty <= 10
+    function sold(line, p, stock) { // six champs exactement : id, name, img, size, qty, unit
+      return line.size() == 6 && line.qty is int && line.qty > 0
         && line.unit == p.price && line.name == p.name && text(line.img, 300)
         && stock[line.size] == p.stock[line.size] - line.qty && stock[line.size] >= 0;
     }
-    function took(l, i, id) { return i >= l.size() || l[i].id != id || sold(l[i], resource.data, request.resource.data.stock); }
-    function sizeAt(l, i, id) { return i < l.size() && l[i].id == id ? [l[i].size] : []; }
-    function sizes(l, id) {
-      return sizeAt(l, 0, id).concat(sizeAt(l, 1, id)).concat(sizeAt(l, 2, id)).concat(sizeAt(l, 3, id))
-        .concat(sizeAt(l, 4, id)).concat(sizeAt(l, 5, id)).concat(sizeAt(l, 6, id)).concat(sizeAt(l, 7, id));
+    // 0 : la ligne concerne une autre paire ; 1 : elle est exacte ; -100 : elle est fausse
+    function took(l, i, id) {
+      return i >= l.size() || l[i].id != id ? 0 : (sold(l[i], resource.data, request.resource.data.stock) ? 1 : -100);
     }
-    function onlySizes(moved, wanted) { return moved.hasOnly(wanted) && moved.size() == wanted.size(); } // pas de ligne en double
     function bought(id, order) {
       let l = order.lines;
       return order.createdAt == request.time && resource.data.get('active', true) != false
-        && onlySizes(request.resource.data.stock.diff(resource.data.stock).affectedKeys(), sizes(l, id))
-        && took(l, 0, id) && took(l, 1, id) && took(l, 2, id) && took(l, 3, id)
-        && took(l, 4, id) && took(l, 5, id) && took(l, 6, id) && took(l, 7, id);
+        // autant de pointures modifiées que de lignes exactes : ni ligne en double, ni autre pointure touchée
+        && took(l, 0, id) + took(l, 1, id) + took(l, 2, id) + took(l, 3, id) + took(l, 4, id) + took(l, 5, id) + took(l, 6, id) + took(l, 7, id)
+          == request.resource.data.stock.diff(resource.data.stock).affectedKeys().size();
     }
     match /products/{id} {
       allow read: if true;

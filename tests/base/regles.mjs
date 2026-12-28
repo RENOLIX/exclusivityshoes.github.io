@@ -1,6 +1,7 @@
 /* Règles de sécurité de la base, essayées une par une sur une base de test (émulateur Firebase).
    Lancé par GitHub à chaque envoi : voir .github/workflows/deploy.yml. */
 import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assertFails as non, assertSucceeds as oui, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, setLogLevel, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
@@ -87,6 +88,22 @@ describe('commandes acceptées', () => {
   test('tout le stock d\'une pointure', () => oui(buy(guest(), [[A.id, '42', 5]])));
 });
 
+test('réserve de calcul : les plus grosses commandes passent encore avec 150 calculs de plus par document', async () => {
+  const pad = '(' + Array(75).fill('true').join(' && ') + ') && ';
+  const rules = readFileSync('firebase/firestore.rules', 'utf8').replace("allow create: if num.matches", `allow create: if ${pad}num.matches`).replace("&& bought(id, getAfter", `&& ${pad}bought(id, getAfter`);
+  assert.equal(rules.split(pad).length, 3);
+  const save = env;
+  const big = await initializeTestEnvironment({ projectId: 'regles-test', firestore: { host: '127.0.0.1', port: 8080, rules } });
+  env = big;
+  try {
+    await oui(buy(as('client'), Array.from({ length: 8 }, (_, i) => ['p' + i, '42.5', 2]), { promo: 'DIX', percent: 10, uid: 'client' }));
+    await oui(buy(as('client'), ['40', '41', '42', '43', '44', '45', '46'].map((s) => [A.id, s, 1]), { promo: 'DIX', percent: 10, uid: 'client' }));
+  } finally {
+    env = await initializeTestEnvironment({ projectId: 'regles-test', firestore: { host: '127.0.0.1', port: 8080, rules: readFileSync('firebase/firestore.rules', 'utf8') } });
+    await save.cleanup(); await big.cleanup();
+  }
+});
+
 describe('triches refusées', () => {
   const cheat = (name, wanted, change, more = {}) => test(name, () => non(buy(guest(), wanted, { ...more, change })));
   const one = [[A.id, '42', 1]];
@@ -104,6 +121,9 @@ describe('triches refusées', () => {
   cheat('nom modifié', one, (d) => { d.order.lines[0].name = 'Autre'; });
   cheat('une paire de la commande non vérifiée', [[A.id, '42', 1], [B.id, '42', 1]], (d) => { delete d.stock[B.id]; });
   cheat('prix baissé sur la dernière de trois', [[A.id, '42', 1], [A.id, '43', 1], [B.id, '42', 1]], (d) => { d.order.lines[2].unit = 1; d.order.subtotal = cents(A.price * 2 + 1); d.order.total = d.order.subtotal; d.seen.total = d.order.total; });
+  cheat('pointure mise à zéro en plus de la bonne', [[A.id, '42', 1], [A.id, '43', 1]], (d) => { d.stock[A.id]['44'] = 0; });
+  cheat('pointure ajoutée au passage', one, (d) => { d.stock[A.id]['50'] = 9; });
+  cheat('champ en plus dans une ligne', one, (d) => { d.order.lines[0].cadeau = true; });
   cheat('stock non retiré', one, (d) => { d.stock[A.id]['42'] = 5; });
   cheat('stock trop retiré', one, (d) => { d.stock[A.id]['42'] = 0; });
   cheat('autre pointure vidée au passage', one, (d) => { d.stock[A.id]['43'] = 0; });
