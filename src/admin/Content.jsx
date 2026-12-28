@@ -209,7 +209,7 @@ export function Settings({ catalog, notify }) {
         <div className="adm-card__head"><h2>Paiement</h2></div>
         <div className="adm-form">
           {text('paypalEmail', 'E-mail du compte PayPal', { type: 'email', maxLength: 120, full: true, hint: 'Rempli : le client paie tout de suite sur PayPal, par compte ou par carte. Vide : il règle après votre confirmation. Pas de paiement à la livraison.' })}
-          {text('payText', 'Message quand le client règle après confirmation', { area: true, rows: 2, maxLength: 240, full: true })}
+          {text('payText', 'Message quand le client règle après confirmation', { area: true, rows: 3, maxLength: 240, full: true })}
         </div>
       </section>
 

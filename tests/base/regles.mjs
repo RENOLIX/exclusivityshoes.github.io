@@ -96,8 +96,11 @@ test('réserve de calcul : les plus grosses commandes passent encore avec 150 ca
   const big = await initializeTestEnvironment({ projectId: 'regles-test', firestore: { host: '127.0.0.1', port: 8080, rules } });
   env = big;
   try {
-    await oui(buy(as('client'), Array.from({ length: 8 }, (_, i) => ['p' + i, '42.5', 2]), { promo: 'DIX', percent: 10, uid: 'client' }));
-    await oui(buy(as('client'), ['40', '41', '42', '43', '44', '45', '46'].map((s) => [A.id, s, 1]), { promo: 'DIX', percent: 10, uid: 'client' }));
+    const tooBig = [];
+    const attempt = async (name, f) => { try { await f(); } catch (e) { tooBig.push(name); } };
+    await attempt('huit paires', () => buy(as('client'), Array.from({ length: 8 }, (_, i) => ['p' + i, '42.5', 2]), { promo: 'DIX', percent: 10, uid: 'client' }));
+    await attempt('sept pointures', () => buy(as('client'), ['40', '41', '42', '43', '44', '45', '46'].map((s) => [A.id, s, 1]), { promo: 'DIX', percent: 10, uid: 'client' }));
+    assert.deepEqual(tooBig, []);
   } finally {
     env = await initializeTestEnvironment({ projectId: 'regles-test', firestore: { host: '127.0.0.1', port: 8080, rules: readFileSync('firebase/firestore.rules', 'utf8') } });
     await save.cleanup(); await big.cleanup();

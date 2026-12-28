@@ -43,8 +43,9 @@ async function step(name, f, page) {
   count++;
   const t = Date.now();
   try { await f(); console.log(`✔ ${name} (${Date.now() - t} ms)`); }
-  catch (e) { bad++; console.log(`✖ ${name}\n    ${e.message.split('\n').slice(0, 6).join('\n    ')}`); if (page?.log.length) console.log(`    journal : ${page.log.slice(-6).join(' | ')}`); await page?.screenshot({ path: `captures/ECHEC-${bad}.png` }).catch(() => {}); }
+  catch (e) { bad++; console.log(`✖ ${name}\n    ${e.message.split('\n').slice(0, 6).join('\n    ')}`); if (page?.log.length) console.log(`    journal : ${page.log.filter((x) => !x.includes('ERR_ABORTED')).slice(-5).join(' | ').slice(0, 500)}`); await page?.screenshot({ path: `captures/ECHEC-${bad}.png` }).catch(() => {}); quiet = false; await page?.goto(SITE + (page === chef ? '/admin' : '/')).catch(() => {}); } // la suite repart d'une page propre
 }
+const field = (p, label) => p.locator('label.adm-field', { hasText: label }).locator('input, textarea, select').first();
 const pick = async (p, id, typed, option) => { await p.locator('#' + id).click(); if (typed) await p.locator('#' + id).fill(typed); await p.getByRole('option', { name: option }).first().click(); };
 const text = (p, sel) => p.locator(sel).first().innerText();
 const has = (p, t) => until(`texte absent : ${t}`, () => p.getByText(t).first().isVisible());
@@ -136,7 +137,7 @@ await step('commande : enregistrée, stock retiré, admin prévenu en direct', a
   await v.screenshot({ path: 'captures/confirmation-pc.png', fullPage: true });
 }, v);
 await step('admin : statut, paiement, colis, note ; le client suit sa commande', async () => {
-  await chef.getByRole('link', { name: /^Commandes/ }).click(); await chef.getByText(num).click();
+  await chef.getByRole('link', { name: /^Commandes/ }).click(); await chef.locator('.adm-table tbody tr', { hasText: num }).click();
   await has(chef, 'Sonnez fort, <b>merci</b>');
   await chef.getByRole('radio', { name: 'Expédiée' }).click(); await toast(chef, 'expédiée');
   await chef.locator('.adm-drawer .adm-toggle input').check(); await toast(chef, 'payée');
@@ -201,7 +202,7 @@ await step('produits : ajouter avec photos, visible en boutique', async () => {
   await side('Produits'); await chef.getByRole('button', { name: 'Ajouter une paire' }).click();
   await chef.getByRole('button', { name: 'Enregistrer' }).click(); await has(chef, 'Le nom est obligatoire.');
   await chef.locator('.adm-photos__add input').setInputFiles(['public/img/p-6000-profil.webp', 'public/img/p-6000-dessus.webp']); await until('2 photos', async () => (await chef.locator('.adm-photos li:not(.adm-photos__add)').count()) === 2);
-  await chef.getByLabel('Nom affiché').fill('Paire d\'essai'); await chef.getByLabel('Prix (€)', { exact: true }).fill('89,90'); await chef.getByLabel(/Prix barré/).fill('119,90'); await chef.getByLabel('Quantité en 42').fill('3');
+  await chef.getByLabel('Nom affiché').fill('Paire d\'essai'); await field(chef, /^Prix \(€\)/).fill('89,90'); await chef.getByLabel(/Prix barré/).fill('119,90'); await chef.getByLabel('Quantité en 42').fill('3');
   await chef.getByRole('button', { name: 'Enregistrer' }).click(); await toast(chef, 'Paire ajoutée au catalogue.');
   const p = await read('products/paire-d-essai'); same('fiche', [p.price, p.compareAt, p.stock['42'], p.images.length, p.images[0].startsWith('fs:')], [89.9, 119.9, 3, 2, true]);
   same('photos', (await read('photos')).length, 4);
@@ -209,7 +210,7 @@ await step('produits : ajouter avec photos, visible en boutique', async () => {
   await v.screenshot({ path: 'captures/fiche-ajoutee-pc.png' });
 }, chef);
 await step('produits : modifier pendant un achat garde le stock du moment', async () => {
-  await chef.getByRole('button', { name: 'Modifier Nike Air Max 90 Drift' }).click(); await chef.getByLabel('Prix (€)', { exact: true }).fill('139,99');
+  await chef.getByRole('button', { name: 'Modifier Nike Air Max 90 Drift' }).click(); await field(chef, /^Prix \(€\)/).fill('139,99');
   await chef.getByLabel('Quantité en 40').fill('9');
   await add(v, DRIFT, '45'); await open(v, '/commande'); await v.locator('#email').fill('lea.visiteuse@exemple.fr'); await until('Lyon', async () => (await v.locator('#ville').inputValue()) === 'Lyon'); await slide(v); await until('confirmation', () => v.url().endsWith('/confirmation'));
   await chef.getByRole('button', { name: 'Enregistrer' }).click(); await toast(chef, 'Paire enregistrée.');
@@ -229,7 +230,7 @@ await step('produits : dupliquer, masquer, ranger, filtrer, supprimer', async ()
 /* ---------- Codes, messages, abonnés, clients ---------- */
 await step('codes promo : créer, désactiver, supprimer', async () => {
   await side('Codes promo'); await until('liste', () => chef.getByText('BIENVENUE10').isVisible());
-  await chef.getByLabel('Code', { exact: true }).fill('ete20'); await chef.getByLabel('Remise (%)').fill('20'); await chef.getByLabel(/Dernier jour/).fill('2099-12-31'); await chef.getByRole('button', { name: 'Créer le code' }).click(); await toast(chef, 'Code ETE20 créé.');
+  await field(chef, /^Code/).fill('ete20'); await chef.getByLabel('Remise (%)').fill('20'); await chef.getByLabel(/Dernier jour/).fill('2099-12-31'); await chef.getByRole('button', { name: 'Créer le code' }).click(); await toast(chef, 'Code ETE20 créé.');
   await open(v, '/panier'); await add(v, AF1, '39'); await open(v, '/panier'); await v.locator('#promo').fill('ETE20'); await v.getByRole('button', { name: 'Appliquer' }).click(); await has(v, 'Code ETE20 appliqué'); await v.getByRole('button', { name: 'Retirer', exact: true }).first().click();
   await chef.getByLabel('Activer le code ETE20').uncheck(); await toast(chef, 'désactivé'); await v.locator('#promo').fill('ETE20'); await v.getByRole('button', { name: 'Appliquer' }).click(); await has(v, 'n\'est pas valide');
   await chef.getByRole('button', { name: 'Supprimer le code ETE20' }).click(); await chef.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click(); await until('supprimé', async () => (await read('promos')).length === 1);
@@ -251,7 +252,7 @@ await step('clients : inscrits et acheteurs sans compte réunis', async () => {
 
 /* ---------- Accueil et réglages ---------- */
 await step('accueil : bandeau, carrousel, mosaïque', async () => {
-  await side('Page d\'accueil'); await chef.getByLabel('Texte', { exact: true }).fill('Soldes jusqu\'à dimanche');
+  await side('Page d\'accueil'); await field(chef, /^Texte/).fill('Soldes jusqu\'à dimanche');
   await chef.locator('.adm-card', { hasText: 'Carrousel' }).getByRole('button', { name: 'Ajouter', exact: true }).click(); await chef.getByRole('button', { name: 'Valider' }).click(); await has(chef, 'Choisissez une paire.');
   await chef.locator('#adm-slide select').selectOption(PLUS); await chef.locator('#adm-slide input[type=file]').setInputFiles('public/img/hero-air-max-plus.webp'); await until('photo', async () => (await read('photos')).length === 4);
   await chef.getByLabel('Titre').fill('Diapo d\'essai'); await chef.getByLabel('Grand mot du fond').fill('ESSAI'); await sleep(500); await chef.screenshot({ path: 'captures/admin-diapo.png' }); await chef.getByRole('button', { name: 'Valider' }).click();
@@ -263,7 +264,7 @@ await step('accueil : bandeau, carrousel, mosaïque', async () => {
   await until('photo du carrousel', () => v.locator('.slide.is-active .slide__shoe img').evaluate((i) => i.src.startsWith('blob:') && i.naturalWidth > 400)); await sleep(900); await v.screenshot({ path: 'captures/accueil-modifie-pc.png' }); same('mosaïque', await v.locator('.closeup').count(), 5);
 }, chef);
 await step('accueil : retrouver les réglages d\'avant', async () => {
-  await chef.getByLabel('Texte', { exact: true }).fill(''); await chef.getByRole('button', { name: 'Retirer Diapo d\'essai' }).click(); await chef.getByRole('alertdialog').getByRole('button', { name: 'Retirer' }).click(); await chef.getByLabel('Afficher Air Max 90 Drift').check();
+  await field(chef, /^Texte/).fill(''); await chef.getByRole('button', { name: 'Retirer Diapo d\'essai' }).click(); await chef.getByRole('alertdialog').getByRole('button', { name: 'Retirer' }).click(); await chef.getByLabel('Afficher Air Max 90 Drift').check();
   await chef.getByRole('button', { name: 'Ajouter une paire' }).click(); await chef.locator('.adm-savebar').getByRole('button', { name: 'Enregistrer' }).click(); await toast(chef, 'enregistrée');
 }, chef);
 await step('réglages : contrôles, livraison, pays, PayPal ; la boutique suit', async () => {

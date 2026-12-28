@@ -64,19 +64,21 @@ service cloud.firestore {
        La vérification est répartie entre les paires et la commande : Firestore limite chaque document à 1000 calculs. */
     function sold(line, p, stock) { // six champs exactement : id, name, img, size, qty, unit
       return line.size() == 6 && line.qty is int && line.qty > 0
-        && line.unit == p.price && line.name == p.name && text(line.img, 300)
+        && line.unit == p.price && line.name == p.name && line.img.matches('^.{0,300}$')
         && stock[line.size] == p.stock[line.size] - line.qty && stock[line.size] >= 0;
     }
     // 0 : la ligne concerne une autre paire ; 1 : elle est exacte ; -100 : elle est fausse
-    function took(l, i, id) {
-      return i >= l.size() || l[i].id != id ? 0 : (sold(l[i], resource.data, request.resource.data.stock) ? 1 : -100);
+    function took(l, i, id, p, stock) {
+      return i >= l.size() || l[i].id != id ? 0 : (sold(l[i], p, stock) ? 1 : -100);
     }
     function bought(id, order) {
       let l = order.lines;
-      return order.createdAt == request.time && resource.data.get('active', true) != false
+      let p = resource.data;
+      let s = request.resource.data.stock;
+      return order.createdAt == request.time && p.get('active', true) != false
         // autant de pointures modifiées que de lignes exactes : ni ligne en double, ni autre pointure touchée
-        && took(l, 0, id) + took(l, 1, id) + took(l, 2, id) + took(l, 3, id) + took(l, 4, id) + took(l, 5, id) + took(l, 6, id) + took(l, 7, id)
-          == request.resource.data.stock.diff(resource.data.stock).affectedKeys().size();
+        && took(l, 0, id, p, s) + took(l, 1, id, p, s) + took(l, 2, id, p, s) + took(l, 3, id, p, s) + took(l, 4, id, p, s) + took(l, 5, id, p, s) + took(l, 6, id, p, s) + took(l, 7, id, p, s)
+          == s.diff(p.stock).affectedKeys().size();
     }
     match /products/{id} {
       allow read: if true;
@@ -119,7 +121,8 @@ service cloud.firestore {
       let l = o.lines;
       let pct = rebate(o.promo);
       return l.size() >= 1 && l.size() <= 8 && pct >= 0 && o.subtotal > 0
-        && near(o.subtotal, amount(l, 0, num) + amount(l, 1, num) + amount(l, 2, num) + amount(l, 3, num) + amount(l, 4, num) + amount(l, 5, num) + amount(l, 6, num) + amount(l, 7, num)) && near(o.discount, o.subtotal * pct / 100.0)
+        && near(o.subtotal, amount(l, 0, num) + amount(l, 1, num) + amount(l, 2, num) + amount(l, 3, num) + amount(l, 4, num) + amount(l, 5, num) + amount(l, 6, num) + amount(l, 7, num))
+        && near(o.discount, o.subtotal * pct / 100.0)
         && shippingOk(o, o.subtotal - o.discount)
         && near(o.total, o.subtotal - o.discount + o.shipping.price);
     }

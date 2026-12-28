@@ -261,10 +261,10 @@
 .adm-rows__txt { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; }
 .adm-rows .adm-order { margin: 0; }
 .adm-decor { flex: none; width: 92px; height: 60px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; position: relative; }
-.adm-decor img { width: 100%; height: 100%; object-fit: contain; }
+.adm-decor img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .adm-decor--big { width: 100%; height: 200px; border-radius: 14px; }
 .adm-decor--big b { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font: 850 64px/1 var(--display); color: rgba(255,255,255,.16); white-space: nowrap; }
-.adm-decor--big img { position: relative; height: 176px; }
+.adm-decor--big img { inset: 12px 0; height: 176px; }
 .adm-decors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .adm-decors > button { width: 40px; height: 40px; border-radius: 10px; }
 .adm-decors > button.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
