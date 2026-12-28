@@ -145,6 +145,11 @@ describe('triches refusées', () => {
   cheat('champ en plus', one, (d) => { d.order.pirate = true; });
   cheat('e-mail invalide', one, (d) => { d.order.customer.email = 'rien'; });
   cheat('adresse vide', one, (d) => { d.order.address.adresse = ''; });
+  cheat('sous-total négatif sans toucher au stock', one, (d) => { d.stock = {}; d.order.subtotal = -10000000; d.order.total = -10000000 + 4.9; d.order.shipping.price = 4.9; d.seen.total = d.order.total; });
+  cheat('nom qui n\'est pas un texte', one, (d) => { d.order.customer.nom = { a: 1 }; });
+  cheat('champ manquant dans l\'adresse', one, (d) => { delete d.order.address.region; });
+  cheat('champ en plus dans l\'adresse', one, (d) => { d.order.address.x = 'y'; });
+  cheat('adresse interminable', one, (d) => { d.order.address.complement = 'x'.repeat(800); });
   cheat('panier vide', one, (d) => { d.order.lines = []; d.order.subtotal = 0; d.order.total = 4.9; d.order.shipping.price = 4.9; d.seen.total = 4.9; d.stock = {}; });
   cheat('neuf lignes', Array.from({ length: 8 }, (_, i) => ['p' + i, '40', 1]).concat([[A.id, '42', 1]]));
   cheat('suivi avec un autre total', one, (d) => { d.seen.total = 1; });

@@ -59,7 +59,7 @@ export const counted = (o) => o.status !== 'annulee';
 export const itemsOf = (o) => o.lines.reduce((n, l) => n + l.qty, 0);
 export const initials = (u) => (u.name || u.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
 export const toNumber = (v) => parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
-export const toField = (n) => String(n).replace('.', ',');
+export const toField = (n) => (Number.isInteger(n) || !Number.isFinite(n) ? String(n ?? '') : n.toFixed(2)).replace('.', ',');
 
 /* ---------- Fichiers ---------- */
 export function download(name, content, type) {

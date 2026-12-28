@@ -6,7 +6,7 @@ import { lineKey } from './lib/shop.js';
 import { go, Link } from './router.jsx';
 import { useAccount, useCatalog, useStore } from './store.jsx';
 import { useTitle } from './title.js';
-import { CardSkeletons, CartLine, EmptyCart, Icon, ProductCard, PromoBox, ShipBar, Summary } from './ui.jsx';
+import { CardSkeletons, CartLine, EmptyCart, Icon, LoadError, ProductCard, PromoBox, ShipBar, Summary } from './ui.jsx';
 import { AddressFields, checkAddress, countryName, EMPTY_ADDRESS, Field, FIELDS, NameFields, phoneOf, PhoneField, regionName, useGeo } from './Address.jsx';
 import Combobox from './Combobox.jsx';
 
@@ -16,13 +16,13 @@ const SlideCommit = lazy(() => import('./SlideCommit.jsx'));
 export function Favorites() {
   useTitle('Mes favoris');
   const { favs } = useStore();
-  const { ready, byId } = useCatalog();
+  const { ready, error, byId } = useCatalog();
   const list = favs.map(byId).filter((p) => p && p.active !== false);
   return (
     <div className="container">
       <div className="page-head"><h1>Mes favoris</h1></div>
       <div className="grid" style={{ paddingBottom: 96 }}>
-        {!ready ? <CardSkeletons n={4} /> : list.length ? list.map((p) => <ProductCard key={p.id} p={p} heading="h2" />) : (
+        {!ready && error ? <LoadError /> : !ready ? <CardSkeletons n={4} /> : list.length ? list.map((p) => <ProductCard key={p.id} p={p} heading="h2" />) : (
           <div className="empty">
             <Icon name="heart" size={40} /><h2>Aucun favori pour l'instant</h2>
             <p>Touchez le cœur d'une paire pour la retrouver ici, même après avoir fermé le site.</p>
@@ -38,8 +38,9 @@ export function Favorites() {
 export function Cart() {
   useTitle('Panier');
   const { cart, count } = useStore();
-  const { ready } = useCatalog();
+  const { ready, error } = useCatalog();
   if (!cart.length) return <div className="container"><EmptyCart heading="h1" /></div>;
+  if (error && !ready) return <div className="container"><LoadError /></div>;
   if (!ready) return <div className="container" style={{ minHeight: '60vh' }} aria-busy="true" />;
   return (
     <div className="container">
@@ -82,7 +83,7 @@ const readDraft = () => { try { return JSON.parse(sessionStorage.getItem(DRAFT))
 export function Checkout() {
   useTitle('Commande');
   const { cart, totals, promo, ship, setShip, placeOrder, notify } = useStore();
-  const { ready, byId } = useCatalog();
+  const { ready, error, byId } = useCatalog();
   const account = useAccount();
   const saved = useRef(null);
   const [placed, setPlaced] = useState(false); // commande enregistrée : on garde la page le temps de l'animation
@@ -113,6 +114,7 @@ export function Checkout() {
   }, []);
 
   if (!cart.length && !placed) return <div className="container"><EmptyCart heading="h1" /></div>;
+  if (error && !ready) return <div className="container"><LoadError /></div>;
   if (!ready) return <div className="container" style={{ minHeight: '60vh' }} aria-busy="true" />;
 
   const paypal = hasPaypal();
