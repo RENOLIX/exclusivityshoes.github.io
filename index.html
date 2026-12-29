@@ -5,6 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Exclusivityshoes | Baskets homme, femme et enfant</title>
     <meta name="description" content="Baskets basses, montantes et running pour homme, femme et enfant. Stock par pointure en direct, livraison et retours suivis." />
+    <script>
+      /* Après une mise à jour, une page gardée en mémoire peut réclamer des fichiers qui n'existent plus : on la redemande, une seule fois par minute et par page */
+      (function () {
+        var busy, key = 'exs_maj:' + location.pathname;
+        function again() {
+          try {
+            var now = Date.now();
+            if (busy || now - (Number(sessionStorage.getItem(key)) || 0) < 60000) return;
+            sessionStorage.setItem(key, now);
+          } catch (e) { return; }
+          busy = true;
+          fetch(location.href, { cache: 'reload' }).then(function () { location.reload(); }, function () { busy = false; });
+        }
+        addEventListener('error', function (e) {
+          var t = e.target;
+          var url = t && (t.tagName === 'SCRIPT' ? t.src : t.tagName === 'LINK' && t.rel === 'stylesheet' ? t.href : '');
+          if (url && url.indexOf(location.origin + '/') === 0) again();
+        }, true);
+        addEventListener('vite:preloadError', again);
+      })();
+    </script>
     <meta name="theme-color" content="#0b0e14" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />

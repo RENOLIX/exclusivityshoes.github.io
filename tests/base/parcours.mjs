@@ -100,6 +100,13 @@ await step('boutique : catalogue, bandeau, contact', async () => {
   if (/démonstration/i.test(await v.locator('body').innerText())) throw new Error('mention de démonstration');
   same('téléphone', await v.locator('.footer__contact a').nth(1).getAttribute('href'), 'tel:+34611331032');
 }, v);
+await step('mise à jour du site : une page périmée se recharge seule', async () => {
+  let asked = 0;
+  await v.route(/\/assets\/index-[\w-]+\.js$/, (r) => (asked++ ? r.continue() : r.fulfill({ status: 404, body: '' })));
+  quiet = true; await v.goto(new URL('/contact', v.url()).href, { waitUntil: 'commit' }); await until('page rétablie', () => v.getByRole('heading', { name: 'Nous contacter' }).isVisible()); quiet = false;
+  same('demandes du code', asked, 2);
+  await v.unroute(/\/assets\/index-[\w-]+\.js$/);
+}, v);
 await step('commande : tout est vérifié avant l\'envoi', async () => {
   await add(v, DRIFT, '42'); await open(v, '/commande');
   await v.locator('#email').focus(); await v.locator('#email').press('Enter');
