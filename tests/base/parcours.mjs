@@ -277,7 +277,7 @@ await step('réglages : contrôles, livraison, pays, PayPal ; la boutique suit',
   await empty(v); await add(v, AF1, '39'); await open(v, '/commande'); await until('bouton payer', async () => (await text(v, '.slide-commit__text--plain')).includes('payer')); await until('livraison', async () => (await text(v, '.co-ship')).includes('6,50')); await v.locator('#ship').click(); same('modes', await v.getByRole('option').count(), 2); await v.keyboard.press('Escape');
   await v.locator('#paysCode').click(); same('pays', await v.getByRole('option').count(), 2); await v.keyboard.press('Escape');
   let paypal; await v.route('**://www.paypal.com/**', (r) => { paypal = new URL(r.request().url()); r.fulfill({ status: 200, contentType: 'text/html', body: 'PayPal' }); });
-  await guest(v); await slide(v); await until('PayPal', () => paypal);
+  await guest(v); await slide(v); await until('PayPal', () => paypal); await v.waitForURL('**://www.paypal.com/**');
   same('paiement', [paypal.searchParams.get('business'), paypal.searchParams.get('amount'), paypal.searchParams.get('currency_code')], ['paypal-essai@exemple.fr', '126.49', 'EUR']);
   await open(v, '/confirmation?paypal=annule'); await has(v, 'Il reste à payer'); await open(v, '/confirmation?paypal=ok'); await has(v, 'Merci Léa');
   await chef.getByLabel(/E-mail du compte PayPal/).fill(''); await chef.getByRole('button', { name: 'Retirer France' }).click(); await chef.getByRole('button', { name: 'Retirer Espagne' }).click(); await chef.getByLabel('Livraison offerte dès (€)').fill('100'); await chef.getByLabel('Prix (€)').first().fill('4,90'); await chef.getByLabel('Point relais : proposé aux clients').check();
