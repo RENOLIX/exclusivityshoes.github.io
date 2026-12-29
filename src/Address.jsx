@@ -31,19 +31,19 @@ export const countryName = (geo, code) => geo?.countries.find((c) => c[0] === co
 export const regionName = (geo, country, code) => geo?.regions[country]?.find((r) => r[0] === code)?.[1] || '';
 export const dialOf = (geo, code) => geo?.countries.find((c) => c[0] === code)?.[2] || (code === 'FR' ? '33' : '');
 
-const known = new Map();
-async function towns(cp) {
-  if (!known.has(cp)) {
-    const stop = new AbortController();
-    const t = setTimeout(() => stop.abort(), 6000);
-    try {
-      const r = await fetch(`https://geo.api.gouv.fr/communes?codePostal=${cp}&fields=nom,codeDepartement`, { signal: stop.signal });
-      if (!r.ok) return [];
-      known.set(cp, (await r.json()).map((c) => ({ name: c.nom, region: c.codeDepartement })).sort((a, b) => a.name.localeCompare(b.name, 'fr')));
-    } catch { return []; } finally { clearTimeout(t); }
+// Villes par code postal : fichiers du site (tools/villes.mjs), un par groupe de deux chiffres, demandé dès que ceux-ci sont tapés
+const files = new Map();
+const townFile = (p) => {
+  if (!files.has(p)) {
+    files.set(p, fetch(`${import.meta.env.BASE_URL}villes/${p}.json`).then((r) => {
+      if (r.ok) return r.json();
+      if (r.status === 404) return {};
+      throw new Error('indisponible');
+    }).catch(() => { files.delete(p); return {}; }));
   }
-  return known.get(cp);
-}
+  return files.get(p);
+};
+const towns = (cp) => townFile(cp.slice(0, 2)).then((all) => (all[cp] || []).map((t) => { const [name, region] = t.split('|'); return { name, region }; }));
 
 const NEEDED = {
   email: 'Indiquez votre adresse e-mail.', prenom: 'Indiquez votre prénom.', nom: 'Indiquez votre nom.', dial: 'Choisissez l\'indicatif.', tel: 'Indiquez un numéro pour le livreur.',
@@ -108,6 +108,7 @@ export function AddressFields({ v, set, errs, geo }) {
   useEffect(() => { if (geo && country && !countries.some((c) => c.value === country)) set({ paysCode: countries[0].value, region: '' }); }, [geo, countries, country]); // eslint-disable-line react-hooks/exhaustive-deps
   // Code postal français complet : on propose les villes et on remplit le département
   useEffect(() => {
+    if (FRENCH_CP.includes(country) && /^\d{2}/.test(cp)) townFile(cp.slice(0, 2));
     if (!FRENCH_CP.includes(country) || !/^\d{5}$/.test(cp)) { setList({ cp: '', towns: [] }); return undefined; }
     let on = true;
     towns(cp).then((found) => {

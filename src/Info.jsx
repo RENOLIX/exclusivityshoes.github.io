@@ -121,7 +121,6 @@ function Privacy() {
       <p>Pour préparer, livrer et suivre vos commandes, répondre à vos questions et respecter nos obligations comptables. La lettre n'est envoyée qu'aux personnes inscrites. Vos données ne sont ni vendues ni louées.</p>
       <h2>Qui y a accès</h2>
       <p>La boutique, le transporteur pour la livraison{hasPaypal() ? ', PayPal pour le paiement' : ''} et Google (Firebase), qui héberge la base de données et les comptes.</p>
-      <p>Pour proposer la ville, le code postal français saisi est envoyé, seul, au service public geo.api.gouv.fr.</p>
       <h2>Combien de temps</h2>
       <p>Les commandes sont gardées dix ans, durée légale des pièces comptables. L'adresse de la lettre est gardée jusqu'à votre désinscription, le compte client jusqu'à votre demande de suppression.</p>
       <h2>Vos droits</h2>

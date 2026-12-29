@@ -437,6 +437,7 @@ main:focus { outline: none; }
 .co-slide .slide-commit { display: block; }
 .co-slide .slide-commit__text { color: rgba(255,255,255,.86); padding-left: 44px; }
 .co-slide .slide-commit__text--error { color: #ff9c9f; }
+@media (max-width: 440px) { .co-slide__sum { display: none; } } /* le total est juste au-dessus */
 .legal { font-size: 13.5px; color: var(--ink-3); margin-top: 14px; }
 
 .confirm { max-width: 640px; margin: 0 auto; padding: 64px 0 40px; text-align: center; }

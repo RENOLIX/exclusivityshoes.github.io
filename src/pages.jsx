@@ -198,7 +198,7 @@ export function Checkout() {
           {!placed && <PromoBox />}
           {o ? <div className="sum-row sum-row--total"><span>Total TTC</span><strong>{fmt(o.total)}</strong></div> : <Summary withShipping />}
           <div className="co-slide" ref={slotRef}>
-            <Suspense fallback={<div className="co-slide__wait" />}><SlideCommit label={`Glisser pour ${paypal ? 'payer' : 'commander'} · ${fmt(o ? o.total : totals.total)}`} doneLabel={paypal ? 'Direction PayPal' : 'Commande enregistrée'} errorLabel={slideError}
+            <Suspense fallback={<div className="co-slide__wait" />}><SlideCommit label={<>{`Glisser pour ${paypal ? 'payer' : 'commander'}`}<span className="co-slide__sum"> · {fmt(o ? o.total : totals.total)}</span></>} ariaLabel={`Glisser pour ${paypal ? 'payer' : 'commander'} ${fmt(o ? o.total : totals.total)}`} doneLabel={paypal ? 'Direction PayPal' : 'Commande enregistrée'} errorLabel={slideError}
               onConfirm={confirm} onDone={done} trackColor="#0b0e14" handleColor="#ffffff" successColor="#1f9d61" dangerColor="#e5484d" width={slotWidth} height={58} radius={29} holdMs={0} /></Suspense>
           </div>
           <p className="legal">Cette commande implique une obligation de paiement. En la validant, vous acceptez les <Link to="/cgv" className="inline">conditions générales de vente</Link>.</p>

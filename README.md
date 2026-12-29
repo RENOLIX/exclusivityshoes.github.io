@@ -45,9 +45,13 @@ Sans compte PayPal, la commande est enregistrée et le client est prévenu qu'il
 
 ## Mettre en ligne avec GitHub Pages
 
-Chaque envoi sur `main` lance les tests puis met le site à jour. Avec un nom de domaine, l'indiquer dans **Settings**, **Pages** : les adresses s'adaptent toutes seules. L'ajouter aussi dans Firebase, **Authentication**, **Paramètres**, **Domaines autorisés**.
+Chaque envoi sur `main` lance les tests puis met le site à jour. Le site est sur https://exclusivityshoes.store : domaine acheté chez Namecheap (quatre enregistrements A vers GitHub Pages, `www` en CNAME vers `renolix.github.io`), indiqué dans **Settings**, **Pages**. Pour changer de domaine, le modifier à ces deux endroits puis relancer le workflow : les adresses s'adaptent toutes seules. L'ajouter aussi dans Firebase, **Authentication**, **Paramètres**, **Domaines autorisés**.
 
 Une paire ajoutée dans l'admin est visible tout de suite. Pour que Google et les aperçus de liens (WhatsApp, Instagram) la connaissent aussi, relancer le workflow « Vérifier et publier » : il crée une page pour chaque paire du catalogue.
+
+## Villes et départements
+
+Le code postal français remplit la ville et le département à partir de `public/villes`, sans service extérieur. Une fois par an : `node tools/villes.mjs`. Source : geo.api.gouv.fr (Insee, La Poste), Licence Ouverte.
 
 ## Les tests
 

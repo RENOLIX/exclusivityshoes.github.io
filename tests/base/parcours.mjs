@@ -18,22 +18,19 @@ const val = (v) => { const [t, x] = Object.entries(v)[0]; return t === 'integerV
 const read = async (path) => { const r = await fetch(DB + path, { headers: { Authorization: 'Bearer owner' } }); if (r.status === 404) return null; const d = await r.json(); return d.fields ? val({ mapValue: d }) : (d.documents || []).map((x) => ({ id: x.name.split('/').pop(), ...val({ mapValue: x }) })); };
 const stock = async (id, size) => (await read('products/' + id)).stock[size];
 
-const town = (nom, codeDepartement) => ({ nom, codeDepartement });
-const TOWNS = { 75001: [town('Paris', '75')], 69003: [town('Lyon', '69')], 33360: ['Camblanes-et-Meynac', 'Carignan-de-Bordeaux', 'Cénac', 'Latresne', 'Lignan-de-Bordeaux', 'Quinsac'].map((n) => town(n, '33')) };
 const browser = await chromium.launch({ channel: 'chrome' });
 const noise = [];
 let quiet = false; // erreurs attendues (mauvais mot de passe…)
 async function visitor(name, size = { width: 1366, height: 850 }) {
   const c = await browser.newContext({ viewport: size, locale: 'fr-FR', timezoneId: 'Europe/Paris', acceptDownloads: true });
   const p = await c.newPage();
-  await p.route('https://geo.api.gouv.fr/**', (r) => r.fulfill({ json: TOWNS[new URL(r.request().url()).searchParams.get('codePostal')] || [], headers: { 'access-control-allow-origin': '*' } }));
   p.setDefaultTimeout(8000);
   // Journal : messages affichés et requêtes en échec, montrés quand une étape échoue
   p.log = [];
   await p.exposeFunction('__say', (t) => { if (t && p.log.at(-1) !== t) p.log.push(t); });
   await p.addInitScript(() => { new MutationObserver(() => { const t = document.querySelector('.toast, .adm-toast'); if (t?.innerText.trim()) window.__say(t.innerText.trim()); }).observe(document, { subtree: true, childList: true, characterData: true }); });
   p.on('requestfailed', (r) => p.log.push(`${r.method()} ${r.url().slice(0, 140)} : ${r.failure()?.errorText}`));
-  p.on('response', (r) => { if (r.status() >= 400 || r.url().includes('geo.api')) p.log.push(`${r.status()} ${r.url().slice(0, 140)}`); });
+  p.on('response', (r) => { if (r.status() >= 400 || r.url().includes('/villes/')) p.log.push(`${r.status()} ${r.url().slice(0, 140)}`); });
   p.on('pageerror', (e) => noise.push(`${name} ${p.url()} : ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error' && !quiet) noise.push(`${name} ${p.url()} : ${m.text().slice(0, 300)}`); });
   return p;

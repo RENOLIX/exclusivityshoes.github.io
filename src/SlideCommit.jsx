@@ -42,6 +42,7 @@ const Spinner = ({ size }) => (
 
 export default function SlideCommit({
   label = 'Glisser pour valider',
+  ariaLabel, // quand label n'est pas un simple texte
   doneLabel = 'Validé',
   errorLabel = 'Échec',
   onConfirm,
@@ -108,7 +109,7 @@ export default function SlideCommit({
   const arrow = useTransform([seen, shown], ([v, on]) => on * clamp(1 - (v - TRAVEL * 0.55) / (TRAVEL * 0.4), 0, 1));
   const trackTransform = useTransform([shake, pulse], ([s, p]) => `translateX(${s}px) scale(${p})`);
 
-  const labelText = typeof label === 'string' ? label : 'Glisser pour valider';
+  const labelText = ariaLabel || (typeof label === 'string' ? label : 'Glisser pour valider');
   useMotionValueEvent(seen, 'change', v => {
     const percent = Math.round((v / TRAVEL) * 100);
     if (percent === lastPercent.current || !capsuleRef.current) return;
